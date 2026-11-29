@@ -33,8 +33,8 @@ resource "incus_instance" "alloy" {
     type = "disk"
     properties = {
       path     = "/logs"
-      pool     = "local"
-      source   = "logs"
+      source   = "/var/lib/incus/logs"
+      shift    = "true"
       readonly = "true"
     }
   }
