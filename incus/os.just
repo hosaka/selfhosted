@@ -86,6 +86,10 @@ update: (onpath 'incus')
     {{ ctl }} apt-mark hold linstor-controller linstor-common >/dev/null
     if [ "$staged" != "$controller" ]; then {{ just }} --yes os::upgrade-controller "$staged"; fi
     for m in "${todo[@]}"; do
+      if {{ just }} os::_current "$m" "$target" >/dev/null 2>&1; then
+        info "$m already runs IncusOS $target and LINSTOR $staged"
+        continue
+      fi
       {{ just }} --yes os::reboot "$m"
       {{ just }} os::_current "$m" "$target"
     done
