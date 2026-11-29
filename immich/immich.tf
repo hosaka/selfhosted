@@ -135,6 +135,16 @@ resource "incus_instance" "immich_machine_learning" {
     }
   }
 
+  # hardware accelerated
+  device {
+    name = "gpu"
+    type = "gpu"
+    properties = {
+      gputype  = "physical"
+      vendorid = "8086" # Intel Arc A310 Eco
+    }
+  }
+
   device {
     name       = "eth0"
     type       = "nic"
