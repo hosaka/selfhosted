@@ -123,7 +123,7 @@ resource "incus_instance" "immich_machine_learning" {
 
   target   = var.target
   profiles = ["default", "oci"]
-  image    = "ghcr:immich-app/immich-machine-learning:v${var.versions.immich}"
+  image    = "ghcr:immich-app/immich-machine-learning:v${var.versions.ml}"
 
   device {
     name = "cache"

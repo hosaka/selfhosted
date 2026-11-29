@@ -50,6 +50,7 @@ variable "cache_pool" {
 variable "versions" {
   type = object({
     immich = string
+    ml     = string
     db     = string
     cache  = string
   })
