@@ -64,13 +64,15 @@ resource "incus_instance" "jellyfin" {
     }
   }
 
-  # owned by the hotio user's group so no extra group membership is needed inside the container
+  # hardware transcoding
   device {
     name = "gpu"
     type = "gpu"
     properties = {
-      gputype = "physical"
-      gid     = "1000"
+      gputype  = "physical"
+      gid      = "1000" # owned by the hotio user's group
+      vendorid = "8086" # Intel Arc A310 Eco
+      # vendorid = "1002" # iGPU on amdgpu driver
     }
   }
 

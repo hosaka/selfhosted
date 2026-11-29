@@ -69,12 +69,14 @@ resource "incus_instance" "immich" {
     }
   }
 
-  #  hardware transcoding
+  # hardware transcoding
   device {
     name = "gpu"
     type = "gpu"
     properties = {
-      gputype = "physical"
+      gputype  = "physical"
+      vendorid = "8086" # Intel Arc A310 Eco
+      # vendorid = "1002" # iGPU on amdgpu driver
     }
   }
 
