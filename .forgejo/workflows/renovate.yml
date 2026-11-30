@@ -2,7 +2,7 @@ name: Renovate
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "41 */6 * * *"
   workflow_dispatch:
     inputs:
       log_level:
@@ -30,6 +30,7 @@ jobs:
           RENOVATE_GIT_AUTHOR: Renovate <renovate@hosaka.cc>
           RENOVATE_ONBOARDING: "false"
           GITHUB_COM_TOKEN: ${{ secrets.MISE_TOKEN }}
+          RENOVATE_HOST_RULES: '[{"hostType": "docker", "matchHost": "ghcr.io", "username": "hosaka", "password": "${{ secrets.GHCR_TOKEN }}"}]'
           LOG_LEVEL: ${{ inputs.log_level || 'info' }}
           # allow more time to reach places like codeberg.org
           NODE_OPTIONS: --network-family-autoselection-attempt-timeout=2000
