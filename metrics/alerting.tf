@@ -191,6 +191,20 @@ locals {
       }
     }
 
+    logs = {
+      host-errors = {
+        title      = "Host errors"
+        datasource = "loki"
+        query      = "sum by (location, app) (count_over_time({type=\"host\", app!~\".?incusd.?\", level=~\"critical|error\"}[10m]))"
+        evaluator  = { type = "gt", params = [500] }
+        pending    = "15m"
+        no_data    = "OK"
+        severity   = "warning"
+        summary    = "{{ $labels.app }} on {{ $labels.location }} logged {{ printf \"%.0f\" $values.A.Value }} errors in the last 10 minutes"
+        panel      = ["incus-logs", 6] # Errors
+      }
+    }
+
     power = {
       ups-data-down = {
         title     = "UPS data down"
@@ -202,6 +216,12 @@ locals {
         panel     = ["ups-monitor", 6] # UPS data
       }
     }
+  }
+
+  # how each datasource's query model asks for an instant query
+  instant_query = {
+    prometheus = { instant = true, range = false }
+    loki       = { queryType = "instant" }
   }
 
   expected_drives = join(" or ", flatten([
@@ -235,8 +255,9 @@ locals {
         title     = r.title
         condition = "B"
         "for"     = r.pending
-        # a failing query or a metric gone missing alerts as DatasourceError or DatasourceNoData
-        noDataState  = "NoData"
+        # a failing query or a metric gone missing alerts as DatasourceError or DatasourceNoData,
+        # log counts have no data when nothing matched
+        noDataState  = try(r.no_data, "NoData")
         execErrState = "Error"
         labels       = { severity = r.severity }
         annotations = {
@@ -248,9 +269,9 @@ locals {
         data = [
           {
             refId             = "A"
-            datasourceUid     = "prometheus"
+            datasourceUid     = try(r.datasource, "prometheus")
             relativeTimeRange = { from = 600, to = 0 }
-            model             = { refId = "A", expr = r.query, instant = true, range = false }
+            model             = merge({ refId = "A", expr = r.query }, local.instant_query[try(r.datasource, "prometheus")])
           },
           {
             refId         = "B"

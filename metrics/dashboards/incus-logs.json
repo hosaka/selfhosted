@@ -307,6 +307,67 @@
       }
     },
     {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Errors",
+      "description": "Error and critical lines per host program over the last 10 minutes. The Host errors alert fires when a program stays above the line for 15 minutes, so a burst at boot doesn't.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (location, app) (count_over_time({type=\"host\", location=~\"$node\", app!~\".?incusd.?\", level=~\"critical|error\"}[10m]))",
+          "legendFormat": "{{app}} on {{location}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 500
+              }
+            ]
+          },
+          "custom": {
+            "showPoints": "never",
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 2,
       "type": "logs",
       "title": "Warnings and errors",
@@ -319,7 +380,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 6
+        "y": 12
       },
       "targets": [
         {
@@ -351,7 +412,7 @@
         "h": 14,
         "w": 12,
         "x": 0,
-        "y": 14
+        "y": 20
       },
       "targets": [
         {
@@ -383,7 +444,7 @@
         "h": 14,
         "w": 12,
         "x": 12,
-        "y": 14
+        "y": 20
       },
       "targets": [
         {
@@ -415,7 +476,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 34
       },
       "targets": [
         {
