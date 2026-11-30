@@ -14,6 +14,12 @@ locals {
       ansi        = "(?:\\\\x1b\\\\[[0-9;]*m)*"
     })
   }
+
+  # the member whose Alloy receives each member's journal, the next one in name order
+  syslog_receivers = {
+    for i, node in sort(var.log_collectors) :
+    node => sort(var.log_collectors)[(i + 1) % length(var.log_collectors)]
+  }
 }
 
 # Each member runs an Alloy that tails the console output LXC writes for every
@@ -75,7 +81,11 @@ resource "null_resource" "alloy_restart" {
   }
 }
 
-# IncusOS forwards each member's journal to the alloy on that member, the provider has no resource for this IncusOS API.
+# IncusOS forwards each member's journal to the Alloy on the next member, so a member's boot gets logged too:
+# netlogd re-sends the journal as soon as the network is up, while the member's own Alloy only starts with
+# its instances, and UDP drops whatever has no listener. Members reboot one at a time, so the receiving one
+# is up, and Alloy labels lines with the member in their syslog hostname, not with its own.
+# The provider has no resource for this IncusOS API.
 # UDP because the systemd-netlogd in IncusOS doesn't have rfc5425 nor separates messages over TCP.
 resource "null_resource" "host_syslog" {
   for_each = var.log_collectors
@@ -85,7 +95,7 @@ resource "null_resource" "host_syslog" {
     config = jsonencode({
       config = {
         syslog = {
-          address    = "${var.addresses["alloy-${each.key}"].ipv4}:${local.alloy_ports.syslog}"
+          address    = "${var.addresses["alloy-${local.syslog_receivers[each.key]}"].ipv4}:${local.alloy_ports.syslog}"
           protocol   = "udp"
           log_format = "rfc5424"
         }
