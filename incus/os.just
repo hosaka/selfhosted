@@ -381,14 +381,38 @@ _undrift: (onpath 'incus')
       {{ ctl }} linstor rd sp "$rd" DrbdOptions/ExactSize </dev/null >/dev/null
     done
 
+# re-attaches the replicas that are behind, unused and have two up-to-date peers, DRBD then starts their resync over
+[no-exit-message]
+_unstick: (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    behind=$({{ linstor }} resource list | jq -r '
+      def states: [.volumes[]?.state.disk_state // "unknown"];
+      def uptodate: states | length > 0 and all(. == "UpToDate");
+      def behind: states | any(test("^(SyncTarget|PausedSyncT|Inconsistent|Outdated)"));
+      [.[0] | group_by(.name)[] | . as $replicas | .[]
+        | select(behind and (.state.in_use | not))
+        | select([$replicas[] | select(uptodate)] | length >= 2)
+        | [.node_name, .name] | @tsv] | unique[]')
+    if [ -z "$behind" ]; then
+      error "no replica to re-attach, the ones behind are in use or lack two up-to-date peers"
+    fi
+    while IFS=$'\t' read -r node rd; do
+      warning "$rd on $node stopped resyncing, re-attaching it"
+      {{ ctl }} linstor resource deactivate "$node" "$rd" </dev/null >/dev/null
+      {{ ctl }} linstor resource activate "$node" "$rd" </dev/null >/dev/null
+    done <<<"$behind"
+
 # run a check every 10 seconds until it passes, printing why it doesn't whenever that changes,
-# a check exiting 2 means waiting won't help
+# a check exiting 2 means waiting won't help, LINSTOR unchanged for 5 minutes gets its stuck replicas
+# re-attached once
 _wait what check *args:
     #!/usr/bin/env bash
     set -uo pipefail
     {{ logger }}
     info "$(date +%T) waiting for {{ what }}"
-    last=''
+    check={{ quote(check) }} last='' since=$SECONDS reattached=false
     while :; do
       out=$({{ just }} os::{{ check }} {{ args }} 2>&1) && break
       if [ $? -eq 2 ]; then
@@ -397,7 +421,13 @@ _wait what check *args:
       if [ "$out" != "$last" ]; then
         more=$(($(wc -l <<<"$out") - 1))
         info "$(date +%T)   ${out%%$'\n'*}$([ "$more" -eq 0 ] || echo " and $more more")"
-        last=$out
+        last=$out since=$SECONDS
+      elif [ "$check" = synced ] && ((SECONDS - since >= 300)); then
+        if $reattached; then
+          error "LINSTOR hasn't changed for 5 minutes since re-attaching: ${out%%$'\n'*}"
+        fi
+        {{ just }} os::_unstick || exit 1
+        reattached=true since=$SECONDS
       fi
       sleep 10
     done
