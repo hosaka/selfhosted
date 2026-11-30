@@ -97,7 +97,7 @@ versions = {
   }
   qbittorrent = {
     # renovate: datasource=github-releases depName=qbittorrent/qBittorrent extractVersion=^release-(?<version>.+)$
-    qbittorrent = "5.3.0"
+    qbittorrent = "5.3.1"
     # renovate: datasource=github-releases depName=StuffAnThings/qbit_manage
     qbitmanage = "4.15.0"
   }
