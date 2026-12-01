@@ -68,7 +68,7 @@ versions = {
     # renovate: datasource=github-releases depName=grafana/grafana
     grafana = "13.3.2"
     # renovate: datasource=github-releases depName=grafana/loki
-    loki = "3.7.10"
+    loki = "3.7.11"
     # renovate: datasource=github-releases depName=prometheus/prometheus
     prometheus = "3.16.0"
     # renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter
