@@ -1,5 +1,5 @@
 radarr:
-  instance:
+  radarr:
     base_url: ${radarr_url}
     api_key: ${radarr_api_key}
 
@@ -98,11 +98,12 @@ radarr:
           - name: AnimeHD
 
 sonarr:
-  instance:
+  sonarr:
     base_url: ${sonarr_url}
     api_key: ${sonarr_api_key}
 
-    quality_definition: hybrid
+    quality_definition:
+      type: anime
     delete_old_custom_formats: true
 
     custom_formats:
@@ -140,7 +141,7 @@ sonarr:
           - d100ea972d1af2150b65b1cffb80f6b5 # TVER (50)
           - 0e99e7cc719a8a73b2668c3a0c3fe10c # UNEXT (50)
           - 43b3cf48cb385cd3eac608ee6bca7f09 # UHD Boost (20)
-          - d2d299244a92b8a52d4921ce3897a256 # UHD Cut (-20)
+          - 218e93e5702f44a68ad9e3c6ba87d2f0 # HD Streaming Boost (75)
           - 32b367365729d530ca1c124a0b180c64 # Bad Dual Groups (-10000)
         assign_scores_to:
           - name: HD

@@ -210,24 +210,6 @@ loki.process "console" {
     }
   }
 
-  // INFO[2026-10-20T00:00:03Z] job succeeded (supercronic) and [ERR] Config parsing failed (recyclarr),
-  // the boxes recyclarr draws continue the line before them
-  stage.match {
-    selector = "{name=\"recyclarr\"}"
-
-    stage.multiline {
-      firstline = "^${ansi}(?:\\[|[A-Z]{4,5}${ansi}\\[)"
-    }
-
-    stage.regex {
-      expression = "^${ansi}\\[${ansi}(?P<detected_level>[A-Z]{3})${ansi}\\]"
-    }
-
-    stage.regex {
-      expression = "^${ansi}(?P<detected_level>[A-Z]{4,5})${ansi}\\[\\d{4}-"
-    }
-  }
-
   // [Info] RssSyncService: Starting RSS Sync, stack traces and indexer responses continue the line before them
   stage.match {
     selector = "{name=~\"lidarr|prowlarr|radarr|sonarr\"}"
