@@ -281,6 +281,7 @@ output "forgejo_address" {
 output "ingress" {
   value = {
     name       = "code"
+    public     = ["code.${var.public_domain}"]
     caddy_apex = <<-EOT
 			handle_path /sh/dotinstall {
 				reverse_proxy ${var.addresses.forgejo.ipv4}:${local.forgejo_ports.webui}

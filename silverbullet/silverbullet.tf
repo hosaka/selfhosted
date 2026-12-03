@@ -134,8 +134,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "silverbullet"
-    caddy = <<-EOT
+    name   = "silverbullet"
+    public = ["silver.${var.public_domain}"]
+    caddy  = <<-EOT
 			silver.${var.public_domain} {
 				reverse_proxy ${var.addresses.silverbullet.ipv4}:${local.silverbullet_ports.webui}
 			}

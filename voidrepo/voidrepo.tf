@@ -100,8 +100,9 @@ output "probes" {
 
 output "ingress" {
   value = {
-    name  = "voidrepo"
-    caddy = <<-EOT
+    name   = "voidrepo"
+    public = ["mirror.${var.public_domain}"]
+    caddy  = <<-EOT
 			mirror.${var.public_domain} {
 				reverse_proxy ${var.addresses.voidrepo.ipv4}:${local.voidrepo_ports.http}
 			}

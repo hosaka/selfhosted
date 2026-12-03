@@ -190,8 +190,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "opencloud"
-    caddy = <<-EOT
+    name   = "opencloud"
+    public = ["cloud.${var.public_domain}"]
+    caddy  = <<-EOT
 			cloud.${var.public_domain} {
 				reverse_proxy ${var.addresses.opencloud.ipv4}:${local.opencloud_ports.webui}
 			}

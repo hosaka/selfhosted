@@ -4,6 +4,7 @@ locals {
     public_domain   = var.public_domain
     private_domain  = var.private_domain
     caddy_address   = var.caddy_address
+    caddy_names     = var.caddy_names
     tessier_address = var.tessier_address
   })
 

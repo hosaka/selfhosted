@@ -100,8 +100,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "atuin"
-    caddy = <<-EOT
+    name   = "atuin"
+    public = ["atuin.${var.public_domain}"]
+    caddy  = <<-EOT
 			atuin.${var.public_domain} {
 				reverse_proxy ${var.addresses.atuin.ipv4}:${local.atuin_ports.api}
 			}

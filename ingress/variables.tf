@@ -49,8 +49,18 @@ variable "services" {
     caddy      = optional(string, "")
     caddy_apex = optional(string, "")
     frpc       = optional(string, "")
+    # site names reachable from the internet, the rest only answer on the LAN
+    public = optional(list(string), [])
+    # how LAN clients reach the site names: "local" resolves them to Caddy,
+    # "frp" keeps the public records, for names that carry more than HTTP through frp
+    resolve_via = optional(string, "local")
   }))
   default = []
+
+  validation {
+    condition     = alltrue([for s in var.services : contains(["local", "frp"], s.resolve_via)])
+    error_message = "resolve_via must be \"local\" or \"frp\"."
+  }
 }
 
 # Fixed OVN address and NIC per instance, see addresses.auto.tfvars

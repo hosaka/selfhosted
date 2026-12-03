@@ -16,8 +16,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "metrics"
-    caddy = <<-EOT
+    name   = "metrics"
+    public = ["metrics.${var.public_domain}"]
+    caddy  = <<-EOT
 			metrics.${var.public_domain} {
 				# no need to log requests to ourselves
 				log {

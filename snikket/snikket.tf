@@ -145,8 +145,14 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "snikket"
-    caddy = <<-EOT
+    name = "snikket"
+    public = [
+      "chat.${var.public_domain}",
+      "groups.chat.${var.public_domain}",
+      "share.chat.${var.public_domain}",
+    ]
+    resolve_via = "frp"
+    caddy       = <<-EOT
 			chat.${var.public_domain}, groups.chat.${var.public_domain}, share.chat.${var.public_domain} {
 				# own certificates instead of the wildcard, snikket-server gets their keys from the site below
 				tls force_automate

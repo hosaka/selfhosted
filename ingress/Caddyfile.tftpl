@@ -9,8 +9,12 @@
 		propagation_delay 5m
 		propagation_timeout -1
 	}
+
 	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
 	skip_install_trust
+
+	# the http:// site below redirects on both listeners
+	auto_https disable_redirects
 
 	log {
 		format json
@@ -21,19 +25,45 @@
 		per_host
 	}
 
-	servers {
+	# internet traffic, frpc forwards the VPS's 443 and 80 here with a PROXY header,
+	# so remote_host is the real client IP
+	servers :${frp_https_port} {
 		listener_wrappers {
 			proxy_protocol {
 				timeout 5s
-				# PROXY protocol provided by FRP container (cannot use private_ranges here, only cidrs)
-				# remote_host var will be set to a real user IP (X-Forwarded-For is set as well)
-				allow 192.168.0.0/16 172.16.0.0/12 10.0.0.0/8 127.0.0.1/8
+				allow ${frpc_ip}/32
 				fallback_policy reject
 			}
 			tls
 		}
+		# frp only carries TCP, don't advertise HTTP/3
+		protocols h1 h2
+	}
+	servers :${frp_http_port} {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow ${frpc_ip}/32
+				fallback_policy reject
+			}
+		}
+	}
+
+	# LAN clients connect directly on 443 and 80
+	servers {
 		trusted_proxies static private_ranges
 		trusted_proxies_strict
+	}
+}
+
+# paths of a public site that only answer on LAN
+(local_only) {
+	@local_only {
+		not vars {http.request.local.host} ${caddy_ip}
+		path {args[:]}
+	}
+	handle @local_only {
+		respond 404
 	}
 }
 
@@ -51,7 +81,7 @@
 }
 
 # public
-${public_domain} {
+${public_domain}, ${public_domain}:${frp_https_port} {
 	log {
 		hostnames ${public_domain} *.${public_domain} *.${private_domain}
 		output stdout
@@ -84,9 +114,14 @@ ${s.caddy_apex}
 	respond 404
 }
 
+# from the internet, every name that isn't public ends up here
+https://:${frp_https_port} {
+	respond 404
+}
+
 # the automatic HTTPS redirects don't get the listener wrappers above,
 # so frp PROXY header made them answer 400, an explicit redirect gets the wrappers
-http:// {
+http://, http://:${frp_http_port} {
 	redir https://{host}{uri} permanent
 }
 

@@ -274,8 +274,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "immich"
-    caddy = <<-EOT
+    name   = "immich"
+    public = ["immich.${var.public_domain}"]
+    caddy  = <<-EOT
 			immich.${var.public_domain} {
 				reverse_proxy ${var.addresses.immich.ipv4}:${local.immich_ports.webui}
 			}

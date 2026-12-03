@@ -79,8 +79,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "navidrome"
-    caddy = <<-EOT
+    name   = "navidrome"
+    public = ["navidrome.${var.public_domain}"]
+    caddy  = <<-EOT
 			navidrome.${var.public_domain} {
 				reverse_proxy ${var.addresses.navidrome.ipv4}:${local.navidrome_ports.webui}
 			}

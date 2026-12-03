@@ -24,8 +24,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "auth"
-    caddy = <<-EOT
+    name   = "auth"
+    public = ["auth.${var.public_domain}"]
+    caddy  = <<-EOT
 			auth.${var.public_domain} {
 				reverse_proxy ${var.addresses.authelia.ipv4}:${local.authelia_ports.api}
 			}

@@ -62,6 +62,7 @@ module "router" {
   public_domain   = var.public_domain
   private_domain  = var.private_domain
   caddy_address   = var.addresses.ingress.caddy.ipv4
+  caddy_names     = module.ingress.lan_names
   tessier_address = var.ups.secondaries.tessier
 }
 

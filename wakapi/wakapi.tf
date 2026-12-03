@@ -90,8 +90,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "waka"
-    caddy = <<-EOT
+    name   = "waka"
+    public = ["waka.${var.public_domain}"]
+    caddy  = <<-EOT
 			waka.${var.public_domain} {
 				reverse_proxy ${var.addresses.wakapi.ipv4}:${local.wakapi_ports.api}
 			}

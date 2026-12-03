@@ -26,13 +26,16 @@ config dnsmasq
 	list address '/${cluster.node-4.target}.${public_domain}/${cluster.node-4.ipv4_address}'
 	list address '/eth.${public_domain}/${tessier_address}'
 	list address '/${private_domain}/${caddy_address}'
-	list address '/cloud.${public_domain}/${caddy_address}'
-	list address '/immich.${public_domain}/${caddy_address}'
-	list address '/mirror.${public_domain}/${caddy_address}'
-	list address '/navidrome.${public_domain}/${caddy_address}'
-	list address '/paperless.${public_domain}/${caddy_address}'
-	list address '/search.${public_domain}/${caddy_address}'
-	list address '/vaultwarden.${public_domain}/${caddy_address}'
+	list server '/${cluster.name}.${public_domain}/'
+	list server '/${cluster.node-1.target}.${public_domain}/'
+	list server '/${cluster.node-2.target}.${public_domain}/'
+	list server '/${cluster.node-3.target}.${public_domain}/'
+	list server '/${cluster.node-4.target}.${public_domain}/'
+	list server '/eth.${public_domain}/'
+%{ for name in caddy_names ~}
+	list address '/${name}/${caddy_address}'
+	list server '/${name}/'
+%{ endfor ~}
 
 config dhcp 'lan'
 	option interface 'lan'

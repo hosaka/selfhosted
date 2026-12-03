@@ -118,8 +118,9 @@ output "probes" {
 
 output "ingress" {
   value = {
-    name  = "searxng"
-    caddy = <<-EOT
+    name   = "searxng"
+    public = ["search.${var.public_domain}"]
+    caddy  = <<-EOT
 			search.${var.public_domain} {
 				log {
 					output discard

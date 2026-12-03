@@ -41,7 +41,7 @@ bindPort = ${frpc_ports.metrics}
 name = "https"
 type = "tcp"
 localIP = "${caddy_ip}"
-localPort = ${caddy_ports.https}
+localPort = ${caddy_ports.frp_https}
 remotePort = ${caddy_ports.https}
 transport.proxyProtocolVersion = "v2"
 
@@ -49,7 +49,7 @@ transport.proxyProtocolVersion = "v2"
 name = "http"
 type = "tcp"
 localIP = "${caddy_ip}"
-localPort = ${caddy_ports.http}
+localPort = ${caddy_ports.frp_http}
 remotePort = ${caddy_ports.http}
 transport.proxyProtocolVersion = "v2"
 

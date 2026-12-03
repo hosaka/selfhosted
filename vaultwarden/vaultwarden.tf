@@ -89,8 +89,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "vaultwarden"
-    caddy = <<-EOT
+    name   = "vaultwarden"
+    public = ["vaultwarden.${var.public_domain}"]
+    caddy  = <<-EOT
 			vaultwarden.${var.public_domain} {
 				encode zstd gzip
 
@@ -101,12 +102,8 @@ output "ingress" {
 					-Server
 				}
 
-				# allow access to the admin interface only from local networks
-				@admin {
-					path /admin*
-					not remote_ip private_ranges
-				}
-				respond @admin "401 - {remote_host} is not an allowed IP" 401
+				# the admin interface stays on the LAN
+				import local_only /admin*
 
 				# proxy everything to Rocket
 				reverse_proxy ${var.addresses.vaultwarden.ipv4}:${local.vaultwarden_ports.webui} {

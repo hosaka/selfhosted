@@ -100,8 +100,9 @@ output "probes" {
 
 output "ingress" {
   value = {
-    name  = "home"
-    caddy = <<-EOT
+    name   = "home"
+    public = ["home.${var.public_domain}"]
+    caddy  = <<-EOT
 			home.${var.public_domain} {
 				# the health check for the probe, manifest and static files for web app installs
 				@protected not path /api/healthz /manifest.json /static/*

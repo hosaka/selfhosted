@@ -6,17 +6,21 @@ locals {
   }
 
   caddy_ports = {
-    http    = 80
-    https   = 443
-    metrics = 2020
+    http      = 80
+    https     = 443
+    frp_http  = 8080
+    frp_https = 8443
+    metrics   = 2020
   }
 
   # same shape as the other modules' ingress outputs,
   # all attributes have to be set since it skips var.services defaults
   ingress = {
-    name       = "frp"
-    caddy_apex = ""
-    caddy      = <<-EOT
+    name        = "frp"
+    public      = ["frp.${var.public_domain}"]
+    resolve_via = "frp"
+    caddy_apex  = ""
+    caddy       = <<-EOT
 			# frps dashboard on the VPS, through frpc's stcp visitor
 			frp.${var.public_domain} {
 				reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.dashboard}
@@ -30,17 +34,36 @@ locals {
     EOT
   }
 
-  # each match is the site's address and the line after its opening brace
-  private_site_pattern = "(?m)^[ \\t]*([^\\s{#][^{#\\n]*\\.${replace(var.private_domain, ".", "\\.")})[ \\t]*\\{[ \\t]*\\n([^\\n]*)$"
+  # a public name in a site's address list gets a second address on frpc's port,
+  # `x.example.com {` becomes `x.example.com, x.example.com:8443 {`
+  services = [
+    for s in concat([local.ingress], var.services) : merge(s, {
+      caddy = length(s.public) == 0 ? s.caddy : replace(
+        s.caddy,
+        "/(?m)(^[ \\t]*|[ \\t])(${join("|", [for name in s.public : replace(name, ".", "\\.")])})([ \\t]*(?:,|\\{[ \\t]*$))/",
+        "$1$2, $2:${local.caddy_ports.frp_https}$3",
+      )
+    })
+  ]
 
-  unguarded_private_sites = flatten([
-    for s in concat([local.ingress], var.services) : [
-      for site in regexall(local.private_site_pattern, s.caddy) : trimspace(site[0])
-      if trimspace(site[1]) != "import private" && alltrue([
-        for address in split(",", site[0]) : endswith(trimspace(address), ".${var.private_domain}")
-      ])
+  missing_public_sites = flatten([
+    for s in local.services : [
+      for name in s.public : name if !strcontains(s.caddy, "${name}:${local.caddy_ports.frp_https}")
     ]
   ])
+
+  # every site name on the public domain, the router resolves them to Caddy on the LAN
+  site_pattern = "(?m)^[ \\t]*([^\\s{#@(][^{#\\n]*?)[ \\t]*\\{[ \\t]*$"
+  name_pattern = "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.${replace(var.public_domain, ".", "\\.")}$"
+
+  lan_names = sort(distinct(flatten([
+    for s in concat([local.ingress], var.services) : [
+      for site in regexall(local.site_pattern, s.caddy) : [
+        for address in split(",", site[0]) : trimspace(address)
+        if can(regex(local.name_pattern, trimspace(address))) && !endswith(trimspace(address), ".${var.private_domain}")
+      ]
+    ] if s.resolve_via == "local"
+  ])))
 
   caddyfile = join("\n", concat(
     [templatefile("${path.module}/Caddyfile.tftpl", {
@@ -48,8 +71,12 @@ locals {
       desec_token    = sensitive(var.desec_token)
       public_domain  = var.public_domain
       private_domain = var.private_domain
-      services       = concat([local.ingress], var.services)
+      services       = local.services
       metrics_port   = local.caddy_ports.metrics
+      frp_http_port  = local.caddy_ports.frp_http
+      frp_https_port = local.caddy_ports.frp_https
+      frpc_ip        = var.addresses.frpc.ipv4
+      caddy_ip       = var.addresses.caddy.ipv4
     })],
   ))
 
@@ -143,8 +170,8 @@ resource "incus_instance" "caddy" {
 
   lifecycle {
     precondition {
-      condition     = length(local.unguarded_private_sites) == 0
-      error_message = "Sites only on the private domain have to start with `import private`, frps makes them reachable from the internet otherwise: ${join(", ", local.unguarded_private_sites)}"
+      condition     = length(local.missing_public_sites) == 0
+      error_message = "Public names need a site with that address in the same service's caddy block: ${join(", ", local.missing_public_sites)}"
     }
   }
 }
@@ -170,7 +197,7 @@ resource "null_resource" "frpc_reload" {
     command = "incus exec frpc -- frpc reload --config /etc/frp/frpc.toml"
   }
 
-  depends_on = [incus_instance.frpc]
+  depends_on = [incus_instance.frpc, null_resource.caddy_reload]
 }
 
 output "backups" {
@@ -188,6 +215,11 @@ output "backups" {
 output "caddy_metrics_address" {
   description = "Caddy's prometheus metrics endpoint, only reachable inside the cluster"
   value       = "${var.addresses.caddy.ipv4}:${local.caddy_ports.metrics}"
+}
+
+output "lan_names" {
+  description = "Names of Caddy's sites on the public domain, the router resolves them to Caddy on the LAN"
+  value       = local.lan_names
 }
 
 output "frps_metrics_address" {

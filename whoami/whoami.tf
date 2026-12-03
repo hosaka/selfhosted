@@ -31,8 +31,10 @@ output "probes" {
 
 output "ingress" {
   value = {
-    name  = "whoami"
-    caddy = <<-EOT
+    name        = "whoami"
+    public      = ["whoami.${var.public_domain}"]
+    resolve_via = "frp"
+    caddy       = <<-EOT
 		whoami.${var.public_domain} {
 			reverse_proxy ${var.addresses.whoami.ipv4}:${local.whoami_ports.http}
 		}

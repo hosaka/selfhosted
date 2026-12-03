@@ -121,8 +121,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "ffs"
-    caddy = <<-EOT
+    name   = "ffs"
+    public = ["ffs.${var.public_domain}"]
+    caddy  = <<-EOT
 			ffs.${var.public_domain} {
 				reverse_proxy ${var.addresses.syncstorage.ipv4}:${local.syncstorage_ports.api}
 			}

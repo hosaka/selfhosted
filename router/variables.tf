@@ -42,9 +42,15 @@ variable "private_domain" {
   type = string
 }
 
-# Caddy's address, the private domain and the public names listed in dhcp.tftpl resolve to it on the LAN
+# Caddy's address, the private domain and caddy_names resolve to it on the LAN
 variable "caddy_address" {
   type = string
+}
+
+# Names of Caddy's sites on the public domain, the LAN gets Caddy's address for them
+variable "caddy_names" {
+  type    = list(string)
+  default = []
 }
 
 # tessier's LAN address, for its static lease and eth.<public domain>

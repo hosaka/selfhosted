@@ -87,8 +87,9 @@ output "backups" {
 
 output "ingress" {
   value = {
-    name  = "gotify"
-    caddy = <<-EOT
+    name   = "gotify"
+    public = ["gotify.${var.public_domain}"]
+    caddy  = <<-EOT
 			gotify.${var.public_domain} {
 				reverse_proxy ${var.addresses.gotify.ipv4}:${local.gotify_ports.webui}
 			}
