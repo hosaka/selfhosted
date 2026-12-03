@@ -29,6 +29,13 @@
         "*"
       ],
       "allowedVersions": "!/-rc/"
+    },
+    {
+      "description": "hotio's image labels point at its packaging repo, take release notes from Lidarr itself",
+      "matchPackageNames": [
+        "ghcr.io/hotio/lidarr"
+      ],
+      "sourceUrl": "https://github.com/Lidarr/Lidarr"
     }
   ],
   "customManagers": [

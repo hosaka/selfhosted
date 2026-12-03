@@ -27,7 +27,7 @@ resource "incus_instance" "lidarr" {
 
   target   = var.target
   profiles = ["default", "oci"]
-  image    = "ghcr:hotio/lidarr:${var.versions.lidarr}"
+  image    = "ghcr:hotio/lidarr:testing-${var.versions.lidarr}"
 
   device {
     name = "config"
