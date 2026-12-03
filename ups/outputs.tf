@@ -8,7 +8,7 @@ output "ingress" {
   value = {
     name  = "ups"
     caddy = <<-EOT
-			ups.${var.public_domain}, ups.${var.private_domain} {
+			ups.${var.public_domain} {
 				reverse_proxy ${var.addresses.peanut.ipv4}:${local.peanut_ports.webui}
 			}
     EOT

@@ -29,10 +29,6 @@ variable "public_domain" {
   type = string
 }
 
-variable "private_domain" {
-  type = string
-}
-
 variable "mqtt_host" {
   description = "Address of the MQTT broker, e.g. the mosquitto instance from the homeassistant module"
   type        = string

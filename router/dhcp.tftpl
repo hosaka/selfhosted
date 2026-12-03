@@ -25,7 +25,6 @@ config dnsmasq
 	list address '/${cluster.node-3.target}.${public_domain}/${cluster.node-3.ipv4_address}'
 	list address '/${cluster.node-4.target}.${public_domain}/${cluster.node-4.ipv4_address}'
 	list address '/eth.${public_domain}/${tessier_address}'
-	list address '/${private_domain}/${caddy_address}'
 	list server '/${cluster.name}.${public_domain}/'
 	list server '/${cluster.node-1.target}.${public_domain}/'
 	list server '/${cluster.node-2.target}.${public_domain}/'

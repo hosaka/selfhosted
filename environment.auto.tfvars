@@ -1,6 +1,5 @@
-timezone       = "Asia/Tokyo"
-public_domain  = "hosaka.cc"
-private_domain = "box.hosaka.cc"
+timezone      = "Asia/Tokyo"
+public_domain = "hosaka.cc"
 
 cluster = {
   uplink = "uplink"

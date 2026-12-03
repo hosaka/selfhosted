@@ -23,10 +23,6 @@ variable "public_domain" {
   type = string
 }
 
-variable "private_domain" {
-  type = string
-}
-
 # Pool of the `nas` restic repository volume
 variable "restic_pool" {
   type = string

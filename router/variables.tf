@@ -38,10 +38,6 @@ variable "public_domain" {
   type = string
 }
 
-variable "private_domain" {
-  type = string
-}
-
 # Caddy's address, the private domain and caddy_names resolve to it on the LAN
 variable "caddy_address" {
   type = string

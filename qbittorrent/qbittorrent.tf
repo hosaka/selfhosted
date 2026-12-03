@@ -181,7 +181,7 @@ output "ingress" {
   value = {
     name  = "qbittorrent"
     caddy = <<-EOT
-    qbit.${var.public_domain}, qbit.${var.private_domain} {
+    qbit.${var.public_domain} {
       reverse_proxy ${var.addresses.qbittorrent.ipv4}:${local.qbittorrent_ports.webui}
     }
     EOT

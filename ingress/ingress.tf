@@ -35,7 +35,7 @@ locals {
       caddy_apex  = ""
       caddy       = <<-EOT
 				# frpc's own web UI has no login, so it stays off the public list
-				frpc.${var.public_domain}, frp.${var.private_domain} {
+				frpc.${var.public_domain} {
 					reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.webui}
 				}
       EOT
@@ -68,7 +68,7 @@ locals {
     for s in concat(local.ingress, var.services) : [
       for site in regexall(local.site_pattern, s.caddy) : [
         for address in split(",", site[0]) : trimspace(address)
-        if can(regex(local.name_pattern, trimspace(address))) && !endswith(trimspace(address), ".${var.private_domain}")
+        if can(regex(local.name_pattern, trimspace(address)))
       ]
     ] if s.resolve_via == "local"
   ])))
@@ -78,7 +78,6 @@ locals {
       acme_email     = sensitive(var.secrets.acme_email)
       desec_token    = sensitive(var.desec_token)
       public_domain  = var.public_domain
-      private_domain = var.private_domain
       services       = local.services
       metrics_port   = local.caddy_ports.metrics
       frp_http_port  = local.caddy_ports.frp_http

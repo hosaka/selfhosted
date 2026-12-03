@@ -77,7 +77,7 @@ output "ingress" {
   value = {
     name  = "kavita"
     caddy = <<-EOT
-			kavita.${var.public_domain}, kavita.${var.private_domain} {
+			kavita.${var.public_domain} {
 				encode gzip
 				reverse_proxy ${var.addresses.kavita.ipv4}:${local.kavita_ports.webui}
 			}

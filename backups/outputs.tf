@@ -8,7 +8,7 @@ output "ingress" {
   value = {
     name  = "backup"
     caddy = <<-EOT
-			backup.${var.public_domain}, backup.${var.private_domain} {
+			backup.${var.public_domain} {
 				reverse_proxy ${var.addresses.backrest.ipv4}:${local.backrest_ports.webui}
 			}
     EOT

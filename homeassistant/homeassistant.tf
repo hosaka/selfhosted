@@ -110,7 +110,7 @@ output "ingress" {
   value = {
     name  = "homeassistant"
     caddy = <<-EOT
-			hass.${var.public_domain}, hass.${var.private_domain} {
+			hass.${var.public_domain} {
 				reverse_proxy ${var.addresses.homeassistant.ipv4}:${local.homeassistant_ports.webui}
 			}
     EOT

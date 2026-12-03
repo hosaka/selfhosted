@@ -7,8 +7,7 @@ locals {
   }
 
   authelia_config = templatefile("${path.module}/authelia.yml.tftpl", {
-    public_domain  = var.public_domain
-    private_domain = var.private_domain
+    public_domain = var.public_domain
 
     db_address             = var.addresses.authelia_database.ipv4
     db_name                = var.db_name

@@ -60,7 +60,6 @@ module "router" {
   cluster         = var.cluster
   ovn             = var.ovn
   public_domain   = var.public_domain
-  private_domain  = var.private_domain
   caddy_address   = var.addresses.ingress.caddy.ipv4
   caddy_names     = module.ingress.local_names
   tessier_address = var.ups.secondaries.tessier
@@ -74,17 +73,11 @@ module "dns" {
   address6      = var.secrets.dns.address6
   records       = var.dns
 
-  names = merge(
-    module.snikket.dns,
-    {
-      (var.private_domain) = { type = "TXT", value = "v=spf1 -all" }
-    },
-  )
+  names = module.snikket.dns
 
   certificates = [
     var.public_domain,
     "*.${var.public_domain}",
-    "*.${var.private_domain}",
     "chat.${var.public_domain}",
     "groups.chat.${var.public_domain}",
     "share.chat.${var.public_domain}",
@@ -99,7 +92,6 @@ module "ups" {
   address             = var.ups.address
   gateway             = var.router.gateway
   public_domain       = var.public_domain
-  private_domain      = var.private_domain
   cluster_address     = local.members[var.cluster.node-1.target].address
   cluster_certificate = file("${path.root}/incus/cluster.crt")
   secondaries         = var.ups.secondaries
@@ -111,17 +103,16 @@ module "ups" {
 
 # This is the entrypoint for all server traffic.
 module "ingress" {
-  source         = "./ingress"
-  versions       = var.versions.ingress
-  addresses      = local.ovn_addresses.ingress
-  secrets        = var.secrets.ingress
-  desec_token    = module.dns.caddy_token
-  target         = var.cluster.node-3.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./ingress"
+  versions      = var.versions.ingress
+  addresses     = local.ovn_addresses.ingress
+  secrets       = var.secrets.ingress
+  desec_token   = module.dns.caddy_token
+  target        = var.cluster.node-3.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 
   services = [
     module.auth.ingress,
@@ -167,7 +158,6 @@ module "backups" {
   cluster_certificate = file("${path.root}/incus/cluster.crt")
   gotify_address      = module.notify.gotify_address
   public_domain       = var.public_domain
-  private_domain      = var.private_domain
   timezone            = var.timezone
   depends_on          = [null_resource.post_server, module.linstor]
 
@@ -218,16 +208,15 @@ module "backups" {
 
 # Service authentication layer
 module "auth" {
-  source         = "./auth"
-  versions       = var.versions.auth
-  addresses      = local.ovn_addresses.auth
-  secrets        = var.secrets.auth
-  target         = var.cluster.node-3.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./auth"
+  versions      = var.versions.auth
+  addresses     = local.ovn_addresses.auth
+  secrets       = var.secrets.auth
+  target        = var.cluster.node-3.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 # Users and groups in LLDAP, and by extension in Authelia.
@@ -244,16 +233,15 @@ module "users" {
 }
 
 module "atuin" {
-  source         = "./atuin"
-  versions       = var.versions.atuin
-  addresses      = local.ovn_addresses.atuin
-  secrets        = var.secrets.atuin
-  target         = var.cluster.node-1.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./atuin"
+  versions      = var.versions.atuin
+  addresses     = local.ovn_addresses.atuin
+  secrets       = var.secrets.atuin
+  target        = var.cluster.node-1.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "forgejo" {
@@ -270,13 +258,12 @@ module "forgejo" {
 }
 
 module "home" {
-  source         = "./home"
-  versions       = var.versions.home
-  addresses      = local.ovn_addresses.home
-  target         = var.cluster.node-3.target
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
+  source        = "./home"
+  versions      = var.versions.home
+  addresses     = local.ovn_addresses.home
+  target        = var.cluster.node-3.target
+  public_domain = var.public_domain
+  timezone      = var.timezone
 
   # every service is optional
   services = {
@@ -301,7 +288,6 @@ module "home" {
 #   target         = var.cluster.node-1.target
 #   snapshots      = local.daily_snapshot
 #   public_domain = var.public_domain
-#   private_domain = var.private_domain
 #   timezone       = var.timezone
 #   depends_on     = [null_resource.post_server, module.linstor]
 # }
@@ -322,45 +308,42 @@ module "immich" {
 }
 
 module "jellyfin" {
-  source         = "./jellyfin"
-  versions       = var.versions.jellyfin
-  addresses      = local.ovn_addresses.jellyfin
-  secrets        = var.secrets.jellyfin
-  target         = var.cluster.node-4.target
-  snapshots      = local.daily_snapshot
-  media_pool     = incus_storage_volume.media.pool
-  media_source   = incus_storage_volume.media.name
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./jellyfin"
+  versions      = var.versions.jellyfin
+  addresses     = local.ovn_addresses.jellyfin
+  secrets       = var.secrets.jellyfin
+  target        = var.cluster.node-4.target
+  snapshots     = local.daily_snapshot
+  media_pool    = incus_storage_volume.media.pool
+  media_source  = incus_storage_volume.media.name
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "kavita" {
-  source         = "./kavita"
-  versions       = var.versions.kavita
-  addresses      = local.ovn_addresses.kavita
-  target         = var.cluster.node-4.target
-  snapshots      = local.daily_snapshot
-  media_pool     = incus_storage_volume.media.pool
-  media_source   = incus_storage_volume.media.name
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./kavita"
+  versions      = var.versions.kavita
+  addresses     = local.ovn_addresses.kavita
+  target        = var.cluster.node-4.target
+  snapshots     = local.daily_snapshot
+  media_pool    = incus_storage_volume.media.pool
+  media_source  = incus_storage_volume.media.name
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "metrics" {
-  source         = "./metrics"
-  versions       = var.versions.metrics
-  addresses      = local.ovn_addresses.metrics
-  secrets        = var.secrets.metrics
-  members        = local.members
-  target         = var.cluster.node-2.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
+  source        = "./metrics"
+  versions      = var.versions.metrics
+  addresses     = local.ovn_addresses.metrics
+  secrets       = var.secrets.metrics
+  members       = local.members
+  target        = var.cluster.node-2.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
   # `incus query /os/1.0/system/storage?target=<member>` lists the drives
   smart_devices = {
     (var.cluster.node-1.target) = [
@@ -442,16 +425,15 @@ module "navidrome" {
 }
 
 module "notify" {
-  source         = "./notify"
-  versions       = var.versions.notify
-  addresses      = local.ovn_addresses.notify
-  secrets        = var.secrets.notify
-  target         = var.cluster.node-2.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./notify"
+  versions      = var.versions.notify
+  addresses     = local.ovn_addresses.notify
+  secrets       = var.secrets.notify
+  target        = var.cluster.node-2.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "opencloud" {
@@ -468,16 +450,15 @@ module "opencloud" {
 }
 
 module "paperless" {
-  source         = "./paperless"
-  versions       = var.versions.paperless
-  addresses      = local.ovn_addresses.paperless
-  secrets        = var.secrets.paperless
-  target         = var.cluster.node-3.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./paperless"
+  versions      = var.versions.paperless
+  addresses     = local.ovn_addresses.paperless
+  secrets       = var.secrets.paperless
+  target        = var.cluster.node-3.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "qbittorrent" {
@@ -493,7 +474,6 @@ module "qbittorrent" {
   incomplete_pool   = incus_storage_volume.incomplete.pool
   incomplete_source = incus_storage_volume.incomplete.name
   public_domain     = var.public_domain
-  private_domain    = var.private_domain
   timezone          = var.timezone
   depends_on        = [null_resource.post_server, module.linstor]
 }
@@ -509,7 +489,6 @@ module "romm" {
   media_source    = incus_storage_volume.media.name
   cache_pool      = incus_storage_pool.ssd.name
   public_domain   = var.public_domain
-  private_domain  = var.private_domain
   timezone        = var.timezone
   trusted_proxies = local.trusted_proxies
   depends_on      = [null_resource.post_server, module.linstor]
@@ -526,7 +505,6 @@ module "sabnzbd" {
   incomplete_pool   = incus_storage_volume.incomplete.pool
   incomplete_source = incus_storage_volume.incomplete.name
   public_domain     = var.public_domain
-  private_domain    = var.private_domain
   timezone          = var.timezone
   depends_on        = [null_resource.post_server, module.linstor]
 }
@@ -543,19 +521,18 @@ module "searxng" {
 }
 
 module "servarr" {
-  source         = "./servarr"
-  versions       = var.versions.servarr
-  addresses      = local.ovn_addresses.servarr
-  proxy_address  = local.ovn_addresses.ingress.caddy.ipv4
-  secrets        = var.secrets.servarr
-  target         = var.cluster.node-4.target
-  snapshots      = local.daily_snapshot
-  media_pool     = incus_storage_volume.media.pool
-  media_source   = incus_storage_volume.media.name
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./servarr"
+  versions      = var.versions.servarr
+  addresses     = local.ovn_addresses.servarr
+  proxy_address = local.ovn_addresses.ingress.caddy.ipv4
+  secrets       = var.secrets.servarr
+  target        = var.cluster.node-4.target
+  snapshots     = local.daily_snapshot
+  media_pool    = incus_storage_volume.media.pool
+  media_source  = incus_storage_volume.media.name
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "silverbullet" {
@@ -581,7 +558,6 @@ module "slskd" {
   incomplete_pool   = incus_storage_volume.incomplete.pool
   incomplete_source = incus_storage_volume.incomplete.name
   public_domain     = var.public_domain
-  private_domain    = var.private_domain
   depends_on        = [null_resource.post_server, module.linstor]
 }
 
@@ -598,16 +574,15 @@ module "snikket" {
 }
 
 module "syncstorage" {
-  source         = "./syncstorage"
-  versions       = var.versions.syncstorage
-  addresses      = local.ovn_addresses.syncstorage
-  secrets        = var.secrets.syncstorage
-  target         = var.cluster.node-1.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./syncstorage"
+  versions      = var.versions.syncstorage
+  addresses     = local.ovn_addresses.syncstorage
+  secrets       = var.secrets.syncstorage
+  target        = var.cluster.node-1.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "vaultwarden" {
@@ -634,16 +609,15 @@ module "voidrepo" {
 }
 
 module "wakapi" {
-  source         = "./wakapi"
-  versions       = var.versions.wakapi
-  addresses      = local.ovn_addresses.wakapi
-  secrets        = var.secrets.wakapi
-  target         = var.cluster.node-2.target
-  snapshots      = local.daily_snapshot
-  public_domain  = var.public_domain
-  private_domain = var.private_domain
-  timezone       = var.timezone
-  depends_on     = [null_resource.post_server, module.linstor]
+  source        = "./wakapi"
+  versions      = var.versions.wakapi
+  addresses     = local.ovn_addresses.wakapi
+  secrets       = var.secrets.wakapi
+  target        = var.cluster.node-2.target
+  snapshots     = local.daily_snapshot
+  public_domain = var.public_domain
+  timezone      = var.timezone
+  depends_on    = [null_resource.post_server, module.linstor]
 }
 
 module "website" {

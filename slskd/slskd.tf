@@ -120,7 +120,7 @@ output "ingress" {
     name = "slskd"
 
     caddy = <<-EOT
-    slskd.${var.public_domain}, slskd.${var.private_domain} {
+    slskd.${var.public_domain} {
       reverse_proxy ${var.addresses.slskd.ipv4}:${local.slskd_ports.webui}
     }
     EOT

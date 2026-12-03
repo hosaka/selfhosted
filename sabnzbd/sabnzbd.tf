@@ -89,7 +89,7 @@ output "ingress" {
   value = {
     name  = "sabnzbd"
     caddy = <<-EOT
-    nzb.${var.public_domain}, nzb.${var.private_domain} {
+    nzb.${var.public_domain} {
       reverse_proxy ${var.addresses.sabnzbd.ipv4}:${local.sabnzbd_ports.webui}
     }
     EOT

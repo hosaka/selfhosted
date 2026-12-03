@@ -75,7 +75,7 @@
 # public
 ${public_domain}, ${public_domain}:${frp_https_port} {
 	log {
-		hostnames ${public_domain} *.${public_domain} *.${private_domain}
+		hostnames ${public_domain} *.${public_domain}
 		output stdout
 
 		# headers and query strings may carry credentials so they get filtered
@@ -98,10 +98,6 @@ ${s.caddy_apex}
 
 # wildcard certificates cover the services' sites, names without a site end up here
 *.${public_domain} {
-	respond 404
-}
-
-*.${private_domain} {
 	respond 404
 }
 

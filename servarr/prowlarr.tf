@@ -4,7 +4,7 @@ locals {
   }
 
   prowlarr_caddy = <<-EOT
-  prowlarr.${var.public_domain}, prowlarr.${var.private_domain} {
+  prowlarr.${var.public_domain} {
   	reverse_proxy ${var.addresses.prowlarr.ipv4}:${local.prowlarr_ports.webui}
   }
   EOT
@@ -60,7 +60,7 @@ resource "incus_instance" "prowlarr" {
 
   config = {
     "environment.PROWLARR__AUTH__APIKEY"            = sensitive(var.secrets.prowlarr_api_key)
-    "environment.PROWLARR__SERVER__ALLOWEDHOSTS"    = "prowlarr.${var.public_domain},prowlarr.${var.private_domain},${var.addresses.prowlarr.ipv4}"
+    "environment.PROWLARR__SERVER__ALLOWEDHOSTS"    = "prowlarr.${var.public_domain},${var.addresses.prowlarr.ipv4}"
     "environment.PROWLARR__SERVER__TRUSTEDNETWORKS" = "${var.proxy_address}/32"
     "environment.TZ"                                = var.timezone
   }

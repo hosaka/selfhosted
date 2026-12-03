@@ -129,7 +129,7 @@ output "ingress" {
   value = {
     name  = "jellyfin"
     caddy = <<-EOT
-			jellyfin.${var.public_domain}, jellyfin.${var.private_domain} {
+			jellyfin.${var.public_domain} {
 				reverse_proxy ${var.addresses.jellyfin.ipv4}:${local.jellyfin_ports.webui}
 			}
     EOT

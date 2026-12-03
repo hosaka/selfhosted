@@ -9,8 +9,6 @@ telemetry:
 access_control:
   default_policy: deny
   rules:
-    - domain: "*.${private_domain}"
-      policy: one_factor
     - domain: "*.${public_domain}"
       policy: one_factor
 
@@ -319,7 +317,6 @@ identity_providers:
         pkce_challenge_method: S256
         redirect_uris:
           - "https://jellyfin.${public_domain}/sso/OID/redirect/authelia"
-          - "https://jellyfin.${private_domain}/sso/OID/redirect/authelia"
           - org.jellyfin.mobile://login-callback
         scopes:
           - openid
@@ -365,7 +362,6 @@ identity_providers:
         require_pkce: false
         redirect_uris:
           - "https://kavita.${public_domain}/signin-oidc"
-          - "https://kavita.${private_domain}/signin-oidc"
         scopes:
           - openid
           - email
@@ -391,7 +387,6 @@ identity_providers:
         pkce_challenge_method: S256
         redirect_uris:
           - "https://romm.${public_domain}/api/oauth/openid"
-          - "https://romm.${private_domain}/api/oauth/openid"
         scopes:
           - openid
           - email

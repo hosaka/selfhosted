@@ -4,7 +4,7 @@ locals {
   }
 
   seerr_caddy = <<-EOT
-  seerr.${var.public_domain}, seerr.${var.private_domain} {
+  seerr.${var.public_domain} {
   	reverse_proxy ${var.addresses.seerr.ipv4}:${local.seerr_ports.webui}
   }
   EOT
