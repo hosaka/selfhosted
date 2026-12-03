@@ -1,6 +1,6 @@
 output "probes" {
   value = [
-    "https://ups.${var.private_domain}/api/ping",
+    "https://ups.${var.public_domain}/api/ping",
   ]
 }
 
@@ -8,8 +8,7 @@ output "ingress" {
   value = {
     name  = "ups"
     caddy = <<-EOT
-			ups.${var.private_domain} {
-				import private
+			ups.${var.public_domain}, ups.${var.private_domain} {
 				reverse_proxy ${var.addresses.peanut.ipv4}:${local.peanut_ports.webui}
 			}
     EOT

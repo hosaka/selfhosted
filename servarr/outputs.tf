@@ -1,10 +1,10 @@
 output "probes" {
   value = [
-    "https://lidarr.${var.private_domain}/ping",
-    "https://prowlarr.${var.private_domain}/ping",
-    "https://radarr.${var.private_domain}/ping",
-    "https://sonarr.${var.private_domain}/ping",
-    "https://seerr.${var.private_domain}/api/v1/status",
+    "https://lidarr.${var.public_domain}/ping",
+    "https://prowlarr.${var.public_domain}/ping",
+    "https://radarr.${var.public_domain}/ping",
+    "https://sonarr.${var.public_domain}/ping",
+    "https://seerr.${var.public_domain}/api/v1/status",
   ]
 }
 

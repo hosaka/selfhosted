@@ -108,8 +108,7 @@ output "ingress" {
   value = {
     name  = "frigate"
     caddy = <<-EOT
-			frigate.${var.private_domain} {
-				import private
+			frigate.${var.public_domain}, frigate.${var.private_domain} {
 				reverse_proxy ${var.addresses.frigate.ipv4}:${local.frigate_ports.webui}
 			}
     EOT

@@ -57,7 +57,7 @@ resource "incus_instance" "kavita" {
 
 output "probes" {
   value = [
-    "https://kavita.${var.private_domain}/api/health",
+    "https://kavita.${var.public_domain}/api/health",
   ]
 }
 
@@ -77,8 +77,7 @@ output "ingress" {
   value = {
     name  = "kavita"
     caddy = <<-EOT
-			kavita.${var.private_domain} {
-				import private
+			kavita.${var.public_domain}, kavita.${var.private_domain} {
 				encode gzip
 				reverse_proxy ${var.addresses.kavita.ipv4}:${local.kavita_ports.webui}
 			}

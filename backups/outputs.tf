@@ -1,6 +1,6 @@
 output "probes" {
   value = [
-    "https://backup.${var.private_domain}/",
+    "https://backup.${var.public_domain}/",
   ]
 }
 
@@ -8,8 +8,7 @@ output "ingress" {
   value = {
     name  = "backup"
     caddy = <<-EOT
-			backup.${var.private_domain} {
-				import private
+			backup.${var.public_domain}, backup.${var.private_domain} {
 				reverse_proxy ${var.addresses.backrest.ipv4}:${local.backrest_ports.webui}
 			}
     EOT

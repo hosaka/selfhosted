@@ -4,8 +4,7 @@ locals {
   }
 
   radarr_caddy = <<-EOT
-  radarr.${var.private_domain} {
-  	import private
+  radarr.${var.public_domain}, radarr.${var.private_domain} {
   	reverse_proxy ${var.addresses.radarr.ipv4}:${local.radarr_ports.webui}
   }
   EOT
@@ -61,7 +60,7 @@ resource "incus_instance" "radarr" {
 
   config = {
     "environment.RADARR__AUTH__APIKEY"            = sensitive(var.secrets.radarr_api_key)
-    "environment.RADARR__SERVER__ALLOWEDHOSTS"    = "radarr.${var.private_domain},${var.addresses.radarr.ipv4}"
+    "environment.RADARR__SERVER__ALLOWEDHOSTS"    = "radarr.${var.public_domain},radarr.${var.private_domain},${var.addresses.radarr.ipv4}"
     "environment.RADARR__SERVER__TRUSTEDNETWORKS" = "${var.proxy_address}/32"
     "environment.TZ"                              = var.timezone
   }

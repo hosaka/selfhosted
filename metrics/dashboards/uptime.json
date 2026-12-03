@@ -1,7 +1,7 @@
 {
   "uid": "uptime",
   "title": "Uptime",
-  "description": "Health checks of every service through its public and private hostnames, from the blackbox exporter.",
+  "description": "Health checks of every service from the blackbox exporter, straight to caddy on the LAN or out through the VPS and frp.",
   "tags": [
     "network"
   ],
@@ -132,8 +132,8 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Median response, public",
-      "description": "Median time of the public health checks, through the VPS and frp.",
+      "title": "Median response, through frp",
+      "description": "Median time of the health checks that go out to the VPS and back through frp.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -151,7 +151,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "quantile(0.5, probe_duration_seconds{job=\"blackbox\", domain=\"public\"})",
+          "expr": "quantile(0.5, probe_duration_seconds{job=\"blackbox\", via=\"frp\"})",
           "instant": true,
           "range": false
         }
@@ -191,8 +191,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Median response, private",
-      "description": "Median time of the private health checks, straight to caddy on the LAN.",
+      "title": "Median response, local",
+      "description": "Median time of the health checks that go straight to caddy on the LAN.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -210,7 +210,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "quantile(0.5, probe_duration_seconds{job=\"blackbox\", domain=\"private\"})",
+          "expr": "quantile(0.5, probe_duration_seconds{job=\"blackbox\", via=\"local\"})",
           "instant": true,
           "range": false
         }
@@ -440,8 +440,8 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Response time by phase, public",
-      "description": "Average over the public hostnames, which go out to the VPS and back through frp.",
+      "title": "Response time by phase, through frp",
+      "description": "Average over the hostnames that go out to the VPS and back through frp.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -459,7 +459,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "avg by (phase) (probe_http_duration_seconds{job=\"blackbox\", domain=\"public\"})",
+          "expr": "avg by (phase) (probe_http_duration_seconds{job=\"blackbox\", via=\"frp\"})",
           "legendFormat": "{{phase}}"
         }
       ],
@@ -494,8 +494,8 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Response time by phase, private",
-      "description": "Average over the private hostnames, which go straight to caddy on the LAN.",
+      "title": "Response time by phase, local",
+      "description": "Average over the hostnames that go straight to caddy on the LAN.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -513,7 +513,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "avg by (phase) (probe_http_duration_seconds{job=\"blackbox\", domain=\"private\"})",
+          "expr": "avg by (phase) (probe_http_duration_seconds{job=\"blackbox\", via=\"local\"})",
           "legendFormat": "{{phase}}"
         }
       ],
@@ -567,7 +567,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (instance, service, domain) (probe_success{job=\"blackbox\"})",
+          "expr": "max by (instance, service, via) (probe_success{job=\"blackbox\"})",
           "format": "table",
           "instant": true,
           "range": false
@@ -578,7 +578,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (instance, service, domain) (probe_http_status_code{job=\"blackbox\"})",
+          "expr": "max by (instance, service, via) (probe_http_status_code{job=\"blackbox\"})",
           "format": "table",
           "instant": true,
           "range": false
@@ -589,7 +589,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (instance, service, domain) (probe_duration_seconds{job=\"blackbox\"})",
+          "expr": "max by (instance, service, via) (probe_duration_seconds{job=\"blackbox\"})",
           "format": "table",
           "instant": true,
           "range": false
@@ -600,7 +600,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (instance, service, domain) (probe_ssl_earliest_cert_expiry{job=\"blackbox\"}) - time()",
+          "expr": "max by (instance, service, via) (probe_ssl_earliest_cert_expiry{job=\"blackbox\"}) - time()",
           "format": "table",
           "instant": true,
           "range": false
@@ -611,7 +611,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (instance, service, domain) (avg_over_time(probe_success{job=\"blackbox\"}[$__range]))",
+          "expr": "max by (instance, service, via) (avg_over_time(probe_success{job=\"blackbox\"}[$__range]))",
           "format": "table",
           "instant": true,
           "range": false
@@ -631,7 +631,7 @@
             "indexByName": {
               "instance": 0,
               "service": 1,
-              "domain": 2,
+              "via": 2,
               "Value #status": 3,
               "Value #code": 4,
               "Value #duration": 5,
@@ -641,7 +641,7 @@
             "renameByName": {
               "instance": "URL",
               "service": "Service",
-              "domain": "Domain",
+              "via": "Via",
               "Value #status": "Status",
               "Value #code": "HTTP",
               "Value #duration": "Duration",

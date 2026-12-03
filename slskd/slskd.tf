@@ -99,7 +99,7 @@ resource "incus_instance" "slskd" {
 
 output "probes" {
   value = [
-    "https://slskd.${var.private_domain}/health",
+    "https://slskd.${var.public_domain}/health",
   ]
 }
 
@@ -120,8 +120,7 @@ output "ingress" {
     name = "slskd"
 
     caddy = <<-EOT
-    slskd.${var.private_domain} {
-      import private
+    slskd.${var.public_domain}, slskd.${var.private_domain} {
       reverse_proxy ${var.addresses.slskd.ipv4}:${local.slskd_ports.webui}
     }
     EOT

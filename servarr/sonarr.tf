@@ -4,8 +4,7 @@ locals {
   }
 
   sonarr_caddy = <<-EOT
-  sonarr.${var.private_domain} {
-  	import private
+  sonarr.${var.public_domain}, sonarr.${var.private_domain} {
   	reverse_proxy ${var.addresses.sonarr.ipv4}:${local.sonarr_ports.webui}
   }
   EOT
@@ -61,7 +60,7 @@ resource "incus_instance" "sonarr" {
 
   config = {
     "environment.SONARR__AUTH__APIKEY"            = sensitive(var.secrets.sonarr_api_key)
-    "environment.SONARR__SERVER__ALLOWEDHOSTS"    = "sonarr.${var.private_domain},${var.addresses.sonarr.ipv4}"
+    "environment.SONARR__SERVER__ALLOWEDHOSTS"    = "sonarr.${var.public_domain},sonarr.${var.private_domain},${var.addresses.sonarr.ipv4}"
     "environment.SONARR__SERVER__TRUSTEDNETWORKS" = "${var.proxy_address}/32"
     "environment.TZ"                              = var.timezone
   }

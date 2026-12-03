@@ -4,8 +4,7 @@ locals {
   }
 
   lidarr_caddy = <<-EOT
-  lidarr.${var.private_domain} {
-  	import private
+  lidarr.${var.public_domain}, lidarr.${var.private_domain} {
   	reverse_proxy ${var.addresses.lidarr.ipv4}:${local.lidarr_ports.webui}
   }
   EOT
@@ -61,7 +60,7 @@ resource "incus_instance" "lidarr" {
 
   config = {
     "environment.LIDARR__AUTH__APIKEY"            = sensitive(var.secrets.lidarr_api_key)
-    "environment.LIDARR__SERVER__ALLOWEDHOSTS"    = "lidarr.${var.private_domain},${var.addresses.lidarr.ipv4}"
+    "environment.LIDARR__SERVER__ALLOWEDHOSTS"    = "lidarr.${var.public_domain},lidarr.${var.private_domain},${var.addresses.lidarr.ipv4}"
     "environment.LIDARR__SERVER__TRUSTEDNETWORKS" = "${var.proxy_address}/32"
     "environment.TZ"                              = var.timezone
   }

@@ -318,6 +318,7 @@ identity_providers:
         require_pkce: true
         pkce_challenge_method: S256
         redirect_uris:
+          - "https://jellyfin.${public_domain}/sso/OID/redirect/authelia"
           - "https://jellyfin.${private_domain}/sso/OID/redirect/authelia"
           - org.jellyfin.mobile://login-callback
         scopes:
@@ -363,6 +364,7 @@ identity_providers:
         consent_mode: implicit
         require_pkce: false
         redirect_uris:
+          - "https://kavita.${public_domain}/signin-oidc"
           - "https://kavita.${private_domain}/signin-oidc"
         scopes:
           - openid
@@ -388,6 +390,7 @@ identity_providers:
         require_pkce: true
         pkce_challenge_method: S256
         redirect_uris:
+          - "https://romm.${public_domain}/api/oauth/openid"
           - "https://romm.${private_domain}/api/oauth/openid"
         scopes:
           - openid

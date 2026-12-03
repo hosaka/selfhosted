@@ -108,8 +108,8 @@ pages:
                     check-url: https://auth.${public_domain}/api/health
                     icon: sh:authelia
                   - title: LLDAP
-                    url: https://users.${private_domain}/
-                    check-url: https://users.${private_domain}/health
+                    url: https://users.${public_domain}/
+                    check-url: https://users.${public_domain}/health
                     icon: auto-invert sh:lldap-dark
                   - title: Grafana
                     url: https://metrics.${public_domain}/
@@ -120,11 +120,11 @@ pages:
                     check-url: https://gotify.${public_domain}/health
                     icon: sh:gotify
                   - title: PeaNUT
-                    url: https://ups.${private_domain}/
-                    check-url: https://ups.${private_domain}/api/ping
+                    url: https://ups.${public_domain}/
+                    check-url: https://ups.${public_domain}/api/ping
                     icon: sh:peanut
                   - title: Backrest
-                    url: https://backup.${private_domain}/
+                    url: https://backup.${public_domain}/
                     icon: auto-invert sh:backrest-dark
                   - title: Atuin
                     url: https://atuin.${public_domain}/
@@ -138,7 +138,7 @@ pages:
                     url: https://mirror.${public_domain}/voidlinux/
                     icon: di:void-linux
                   - title: FRP Client
-                    url: https://frp.${private_domain}/
+                    url: https://frpc.${public_domain}/
                     icon: di:frp
                   - title: FRP Server
                     url: https://frp.${public_domain}/
@@ -151,58 +151,58 @@ pages:
                 title: Media
                 sites:
                   - title: Jellyfin
-                    url: https://jellyfin.${private_domain}/
-                    check-url: https://jellyfin.${private_domain}/health
+                    url: https://jellyfin.${public_domain}/
+                    check-url: https://jellyfin.${public_domain}/health
                     icon: sh:jellyfin
                   - title: Navidrome
                     url: https://navidrome.${public_domain}/
                     check-url: https://navidrome.${public_domain}/ping
                     icon: sh:navidrome
                   - title: Kavita
-                    url: https://kavita.${private_domain}/
-                    check-url: https://kavita.${private_domain}/api/health
+                    url: https://kavita.${public_domain}/
+                    check-url: https://kavita.${public_domain}/api/health
                     icon: sh:kavita
                   - title: RomM
-                    url: https://romm.${private_domain}/
-                    check-url: https://romm.${private_domain}/api/heartbeat
+                    url: https://romm.${public_domain}/
+                    check-url: https://romm.${public_domain}/api/heartbeat
                     icon: sh:romm
                   - title: Immich
                     url: https://immich.${public_domain}/
                     check-url: https://immich.${public_domain}/api/server/ping
                     icon: sh:immich
                   - title: Seerr
-                    url: https://seerr.${private_domain}/
-                    check-url: https://seerr.${private_domain}/api/v1/status
+                    url: https://seerr.${public_domain}/
+                    check-url: https://seerr.${public_domain}/api/v1/status
                     icon: sh:seerr
 
               - type: monitor
                 title: Downloads
                 sites:
                   - title: Sonarr
-                    url: https://sonarr.${private_domain}/
-                    check-url: https://sonarr.${private_domain}/ping
+                    url: https://sonarr.${public_domain}/
+                    check-url: https://sonarr.${public_domain}/ping
                     icon: sh:sonarr
                   - title: Radarr
-                    url: https://radarr.${private_domain}/
-                    check-url: https://radarr.${private_domain}/ping
+                    url: https://radarr.${public_domain}/
+                    check-url: https://radarr.${public_domain}/ping
                     icon: sh:radarr
                   - title: Lidarr
-                    url: https://lidarr.${private_domain}/
-                    check-url: https://lidarr.${private_domain}/ping
+                    url: https://lidarr.${public_domain}/
+                    check-url: https://lidarr.${public_domain}/ping
                     icon: sh:lidarr
                   - title: Prowlarr
-                    url: https://prowlarr.${private_domain}/
-                    check-url: https://prowlarr.${private_domain}/ping
+                    url: https://prowlarr.${public_domain}/
+                    check-url: https://prowlarr.${public_domain}/ping
                     icon: sh:prowlarr
                   - title: qBittorrent
-                    url: https://qbit.${private_domain}/
+                    url: https://qbit.${public_domain}/
                     icon: sh:qbittorrent
                   - title: SABnzbd
-                    url: https://nzb.${private_domain}/
+                    url: https://nzb.${public_domain}/
                     icon: sh:sabnzbd
                   - title: slskd
-                    url: https://slskd.${private_domain}/
-                    check-url: https://slskd.${private_domain}/health
+                    url: https://slskd.${public_domain}/
+                    check-url: https://slskd.${public_domain}/health
                     icon: sh:slskd
 
       - size: small
@@ -507,7 +507,7 @@ pages:
               {{ $shows := (.Subrequest "sonarr").JSON.Array "" }}
               {{ $showsSize := 0.0 }}{{ range $shows }}{{ $showsSize = add $showsSize (.Float "statistics.sizeOnDisk") }}{{ end }}
               <div class="app-row">
-                <a class="app-name" href="https://sonarr.${private_domain}/" target="_blank" rel="noreferrer">Sonarr</a>
+                <a class="app-name" href="https://sonarr.${public_domain}/" target="_blank" rel="noreferrer">Sonarr</a>
                 <div><div>{{ template "size" $showsSize }}</div><div>SIZE</div></div>
                 <div><div>{{ len $shows }}</div><div>SHOWS</div></div>
               </div>
@@ -516,7 +516,7 @@ pages:
               {{ $movies := (.Subrequest "radarr").JSON.Array "" }}
               {{ $moviesSize := 0.0 }}{{ range $movies }}{{ $moviesSize = add $moviesSize (.Float "sizeOnDisk") }}{{ end }}
               <div class="app-row">
-                <a class="app-name" href="https://radarr.${private_domain}/" target="_blank" rel="noreferrer">Radarr</a>
+                <a class="app-name" href="https://radarr.${public_domain}/" target="_blank" rel="noreferrer">Radarr</a>
                 <div><div>{{ template "size" $moviesSize }}</div><div>SIZE</div></div>
                 <div><div>{{ len $movies }}</div><div>MOVIES</div></div>
               </div>
@@ -525,7 +525,7 @@ pages:
               {{ $songs := 0.0 }}{{ $songsSize := 0.0 }}
               {{ range (.Subrequest "lidarr").JSON.Array "" }}{{ $songs = add $songs (.Float "statistics.trackFileCount") }}{{ $songsSize = add $songsSize (.Float "statistics.sizeOnDisk") }}{{ end }}
               <div class="app-row">
-                <a class="app-name" href="https://lidarr.${private_domain}/" target="_blank" rel="noreferrer">Lidarr</a>
+                <a class="app-name" href="https://lidarr.${public_domain}/" target="_blank" rel="noreferrer">Lidarr</a>
                 <div><div>{{ template "size" $songsSize }}</div><div>SIZE</div></div>
                 <div><div>{{ printf "%.0f" $songs }}</div><div>SONGS</div></div>
               </div>
@@ -534,7 +534,7 @@ pages:
               {{ $failing := 0.0 }}
               {{ range (.Subrequest "prowlarr").JSON.Array "" }}{{ $until := .String "disabledTill" }}{{ if and (ne $until "") ((parseTime "RFC3339" $until).After now) }}{{ $failing = add $failing 1.0 }}{{ end }}{{ end }}
               <div class="app-row">
-                <a class="app-name" href="https://prowlarr.${private_domain}/" target="_blank" rel="noreferrer">Prowlarr</a>
+                <a class="app-name" href="https://prowlarr.${public_domain}/" target="_blank" rel="noreferrer">Prowlarr</a>
                 <div class="span-2"><div class="{{ if eq $failing 0.0 }}color-positive{{ else }}color-negative{{ end }}">{{ printf "%.0f" $failing }}</div><div>FAILING INDEXERS</div></div>
               </div>
 %{~ endif }

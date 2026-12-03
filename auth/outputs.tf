@@ -1,7 +1,7 @@
 output "probes" {
   value = [
     "https://auth.${var.public_domain}/api/health",
-    "https://users.${var.private_domain}/health",
+    "https://users.${var.public_domain}/health",
   ]
 }
 
@@ -30,8 +30,7 @@ output "ingress" {
 			auth.${var.public_domain} {
 				reverse_proxy ${var.addresses.authelia.ipv4}:${local.authelia_ports.api}
 			}
-			users.${var.private_domain} {
-				import private
+			users.${var.public_domain}, users.${var.private_domain} {
 				reverse_proxy ${var.addresses.lldap.ipv4}:${local.lldap_ports.webui}
 			}
     EOT

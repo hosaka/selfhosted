@@ -69,7 +69,7 @@ resource "incus_instance" "sabnzbd" {
 
 output "probes" {
   value = [
-    "https://nzb.${var.private_domain}/",
+    "https://nzb.${var.public_domain}/",
   ]
 }
 
@@ -89,8 +89,7 @@ output "ingress" {
   value = {
     name  = "sabnzbd"
     caddy = <<-EOT
-    nzb.${var.private_domain} {
-      import private
+    nzb.${var.public_domain}, nzb.${var.private_domain} {
       reverse_proxy ${var.addresses.sabnzbd.ipv4}:${local.sabnzbd_ports.webui}
     }
     EOT

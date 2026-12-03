@@ -62,7 +62,7 @@ module "router" {
   public_domain   = var.public_domain
   private_domain  = var.private_domain
   caddy_address   = var.addresses.ingress.caddy.ipv4
-  caddy_names     = module.ingress.lan_names
+  caddy_names     = module.ingress.local_names
   tessier_address = var.ups.secondaries.tessier
 }
 
@@ -98,6 +98,7 @@ module "ups" {
   target              = var.cluster.node-1.target
   address             = var.ups.address
   gateway             = var.router.gateway
+  public_domain       = var.public_domain
   private_domain      = var.private_domain
   cluster_address     = local.members[var.cluster.node-1.target].address
   cluster_certificate = file("${path.root}/incus/cluster.crt")
@@ -165,6 +166,7 @@ module "backups" {
   cluster_address     = local.members[var.cluster.node-4.target].address
   cluster_certificate = file("${path.root}/incus/cluster.crt")
   gotify_address      = module.notify.gotify_address
+  public_domain       = var.public_domain
   private_domain      = var.private_domain
   timezone            = var.timezone
   depends_on          = [null_resource.post_server, module.linstor]
@@ -298,6 +300,7 @@ module "home" {
 #   addresses      = local.ovn_addresses.homeassistant
 #   target         = var.cluster.node-1.target
 #   snapshots      = local.daily_snapshot
+#   public_domain = var.public_domain
 #   private_domain = var.private_domain
 #   timezone       = var.timezone
 #   depends_on     = [null_resource.post_server, module.linstor]
@@ -327,6 +330,7 @@ module "jellyfin" {
   snapshots      = local.daily_snapshot
   media_pool     = incus_storage_volume.media.pool
   media_source   = incus_storage_volume.media.name
+  public_domain  = var.public_domain
   private_domain = var.private_domain
   timezone       = var.timezone
   depends_on     = [null_resource.post_server, module.linstor]
@@ -340,6 +344,7 @@ module "kavita" {
   snapshots      = local.daily_snapshot
   media_pool     = incus_storage_volume.media.pool
   media_source   = incus_storage_volume.media.name
+  public_domain  = var.public_domain
   private_domain = var.private_domain
   timezone       = var.timezone
   depends_on     = [null_resource.post_server, module.linstor]
@@ -389,6 +394,7 @@ module "metrics" {
   restic_exporter_addresses = module.backups.restic_exporter_addresses
   peanut_address            = module.ups.peanut_address
   gotify_address            = module.notify.gotify_address
+  local_names               = module.ingress.local_names
   probes = {
     auth         = module.auth.probes
     atuin        = module.atuin.probes
@@ -486,6 +492,7 @@ module "qbittorrent" {
   media_source      = incus_storage_volume.media.name
   incomplete_pool   = incus_storage_volume.incomplete.pool
   incomplete_source = incus_storage_volume.incomplete.name
+  public_domain     = var.public_domain
   private_domain    = var.private_domain
   timezone          = var.timezone
   depends_on        = [null_resource.post_server, module.linstor]
@@ -518,6 +525,7 @@ module "sabnzbd" {
   media_source      = incus_storage_volume.media.name
   incomplete_pool   = incus_storage_volume.incomplete.pool
   incomplete_source = incus_storage_volume.incomplete.name
+  public_domain     = var.public_domain
   private_domain    = var.private_domain
   timezone          = var.timezone
   depends_on        = [null_resource.post_server, module.linstor]
@@ -544,6 +552,7 @@ module "servarr" {
   snapshots      = local.daily_snapshot
   media_pool     = incus_storage_volume.media.pool
   media_source   = incus_storage_volume.media.name
+  public_domain  = var.public_domain
   private_domain = var.private_domain
   timezone       = var.timezone
   depends_on     = [null_resource.post_server, module.linstor]

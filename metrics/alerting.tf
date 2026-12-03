@@ -4,7 +4,7 @@ locals {
     availability = {
       site-down = {
         title     = "Site down"
-        query     = "max by (instance, service, domain) (probe_success{job=\"blackbox\"} or (up{job=\"blackbox\"} - 1))"
+        query     = "max by (instance, service, via) (probe_success{job=\"blackbox\"} or (up{job=\"blackbox\"} - 1))"
         evaluator = { type = "lt", params = [1] }
         pending   = "5m"
         severity  = "critical"

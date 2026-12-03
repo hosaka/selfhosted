@@ -15,29 +15,37 @@ locals {
 
   # same shape as the other modules' ingress outputs,
   # all attributes have to be set since it skips var.services defaults
-  ingress = {
-    name        = "frp"
-    public      = ["frp.${var.public_domain}"]
-    resolve_via = "frp"
-    caddy_apex  = ""
-    caddy       = <<-EOT
-			# frps dashboard on the VPS, through frpc's stcp visitor
-			frp.${var.public_domain} {
-				reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.dashboard}
-			}
-
-			# frpc's own web UI has no login so we restrict it to private ips
-			frp.${var.private_domain} {
-				import private
-				reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.webui}
-			}
-    EOT
-  }
+  ingress = [
+    {
+      name        = "frps"
+      public      = ["frp.${var.public_domain}"]
+      resolve_via = "frp"
+      caddy_apex  = ""
+      caddy       = <<-EOT
+				# frps dashboard on the VPS, through frpc's stcp visitor
+				frp.${var.public_domain} {
+					reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.dashboard}
+				}
+      EOT
+    },
+    {
+      name        = "frpc"
+      public      = []
+      resolve_via = "local"
+      caddy_apex  = ""
+      caddy       = <<-EOT
+				# frpc's own web UI has no login, so it stays off the public list
+				frpc.${var.public_domain}, frp.${var.private_domain} {
+					reverse_proxy ${var.addresses.frpc.ipv4}:${local.frpc_ports.webui}
+				}
+      EOT
+    },
+  ]
 
   # a public name in a site's address list gets a second address on frpc's port,
   # `x.example.com {` becomes `x.example.com, x.example.com:8443 {`
   services = [
-    for s in concat([local.ingress], var.services) : merge(s, {
+    for s in concat(local.ingress, var.services) : merge(s, {
       caddy = length(s.public) == 0 ? s.caddy : replace(
         s.caddy,
         "/(?m)(^[ \\t]*|[ \\t])(${join("|", [for name in s.public : replace(name, ".", "\\.")])})([ \\t]*(?:,|\\{[ \\t]*$))/",
@@ -56,8 +64,8 @@ locals {
   site_pattern = "(?m)^[ \\t]*([^\\s{#@(][^{#\\n]*?)[ \\t]*\\{[ \\t]*$"
   name_pattern = "^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.${replace(var.public_domain, ".", "\\.")}$"
 
-  lan_names = sort(distinct(flatten([
-    for s in concat([local.ingress], var.services) : [
+  local_names = sort(distinct(flatten([
+    for s in concat(local.ingress, var.services) : [
       for site in regexall(local.site_pattern, s.caddy) : [
         for address in split(",", site[0]) : trimspace(address)
         if can(regex(local.name_pattern, trimspace(address))) && !endswith(trimspace(address), ".${var.private_domain}")
@@ -217,9 +225,9 @@ output "caddy_metrics_address" {
   value       = "${var.addresses.caddy.ipv4}:${local.caddy_ports.metrics}"
 }
 
-output "lan_names" {
+output "local_names" {
   description = "Names of Caddy's sites on the public domain, the router resolves them to Caddy on the LAN"
-  value       = local.lan_names
+  value       = local.local_names
 }
 
 output "frps_metrics_address" {

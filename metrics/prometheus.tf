@@ -25,7 +25,7 @@ locals {
         for url in urls : {
           service = service
           url     = url
-          domain  = endswith(regex("^https://([^/]+)", url)[0], var.private_domain) ? "private" : "public"
+          via     = contains(var.local_names, regex("^https://([^/]+)", url)[0]) ? "local" : "frp"
         }
       ]
     ])

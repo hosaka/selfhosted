@@ -4,7 +4,7 @@ locals {
     db    = 5432
   }
 
-  romm_url = "https://romm.${var.private_domain}"
+  romm_url = "https://romm.${var.public_domain}"
 }
 
 resource "incus_storage_volume" "romm_assets" {
@@ -245,8 +245,7 @@ output "ingress" {
   value = {
     name  = "romm"
     caddy = <<-EOT
-			romm.${var.private_domain} {
-				import private
+			romm.${var.public_domain}, romm.${var.private_domain} {
 				encode zstd gzip
 				reverse_proxy ${var.addresses.romm.ipv4}:${local.romm_ports.webui}
 			}

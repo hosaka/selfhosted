@@ -109,7 +109,7 @@ resource "null_resource" "jellyfin_restart" {
 
 output "probes" {
   value = [
-    "https://jellyfin.${var.private_domain}/health",
+    "https://jellyfin.${var.public_domain}/health",
   ]
 }
 
@@ -129,8 +129,7 @@ output "ingress" {
   value = {
     name  = "jellyfin"
     caddy = <<-EOT
-			jellyfin.${var.private_domain} {
-				import private
+			jellyfin.${var.public_domain}, jellyfin.${var.private_domain} {
 				reverse_proxy ${var.addresses.jellyfin.ipv4}:${local.jellyfin_ports.webui}
 			}
     EOT

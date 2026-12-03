@@ -108,6 +108,12 @@ variable "probes" {
   default = {}
 }
 
+# Names the router resolves to Caddy on the LAN, probes of other names go out through the VPS and frp
+variable "local_names" {
+  type    = list(string)
+  default = []
+}
+
 # Fixed OVN address and NIC per instance, see addresses.auto.tfvars
 variable "addresses" {
   type = map(object({
