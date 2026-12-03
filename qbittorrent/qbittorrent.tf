@@ -2,6 +2,10 @@ locals {
   qbittorrent_ports = {
     webui = 8080
   }
+
+  qbitmanage_config = templatefile("${path.module}/qbitmanage.yml.tftpl", {
+    qbittorrent_host = "${var.addresses.qbittorrent.ipv4}:${local.qbittorrent_ports.webui}"
+  })
 }
 
 resource "incus_storage_volume" "qbittorrent_data" {
@@ -123,9 +127,7 @@ resource "incus_instance" "qbitmanage" {
   }
 
   file {
-    content = templatefile("${path.module}/qbitmanage.yml.tftpl", {
-      qbittorrent_host = "${var.addresses.qbittorrent.ipv4}:${local.qbittorrent_ports.webui}"
-    })
+    content            = local.qbitmanage_config
     target_path        = "/config/config.yml"
     mode               = "0644"
     uid                = 1000
@@ -138,10 +140,23 @@ resource "incus_instance" "qbitmanage" {
   }
 
   config = {
-    "environment.TZ" = var.timezone
+    "environment.TZ"                = var.timezone
+    "environment.QBT_WEB_SERVER"    = "false"
+    "environment.QBT_STARTUP_DELAY" = "60"
   }
 
   depends_on = [incus_instance.qbittorrent]
+}
+
+resource "null_resource" "qbitmanage_restart" {
+  triggers = {
+    config   = sha1(jsonencode(incus_instance.qbitmanage.config))
+    settings = sha1(local.qbitmanage_config)
+  }
+
+  provisioner "local-exec" {
+    command = "incus restart ${incus_instance.qbitmanage.name}"
+  }
 }
 
 output "probes" {
