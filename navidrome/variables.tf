@@ -1,10 +1,3 @@
-variable "secrets" {
-  type = object({
-    lastfm_apikey = string
-    lastfm_secret = string
-  })
-}
-
 variable "target" {
   type = string
 }

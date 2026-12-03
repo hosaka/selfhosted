@@ -426,7 +426,6 @@ module "navidrome" {
   source        = "./navidrome"
   versions      = var.versions.navidrome
   addresses     = local.ovn_addresses.navidrome
-  secrets       = var.secrets.navidrome
   target        = var.cluster.node-4.target
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool

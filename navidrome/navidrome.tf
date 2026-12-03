@@ -56,10 +56,6 @@ resource "incus_instance" "navidrome" {
     # data collection: https://www.navidrome.org/docs/getting-started/insights/
     "environment.ND_ENABLEINSIGHTSCOLLECTOR" = "true"
 
-    # used to fetch artist images
-    "environment.ND_LASTFM_ENABLED" = "true"
-    "environment.ND_LASTFM_APIKEY"  = sensitive(var.secrets.lastfm_apikey)
-    "environment.ND_LASTFM_SECRET"  = sensitive(var.secrets.lastfm_secret)
     # todo: enable external auth when it supports OIDC, ForwardAuth is a pain
     # see https://www.navidrome.org/docs/usage/integration/authentication/
   }
