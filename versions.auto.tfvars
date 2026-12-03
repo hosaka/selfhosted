@@ -7,7 +7,7 @@ versions = {
   backups = {
     # renovate: datasource=github-releases depName=garethgeorge/backrest
     backrest = "1.14.1"
-    # renovate: datasource=docker depName=ngosang/restic-exporter
+    # renovate: datasource=github-releases depName=ngosang/restic-exporter
     restic_exporter = "2.2.1"
     # standalone client, from the release matching the cluster
     incus        = "7.5.1"
@@ -31,7 +31,7 @@ versions = {
     frigate = "0.18.0"
   }
   home = {
-    # renovate: datasource=docker depName=glanceapp/glance
+    # renovate: datasource=github-releases depName=glanceapp/glance
     glance = "0.8.8"
   }
   homeassistant = {
@@ -71,7 +71,7 @@ versions = {
     loki = "3.7.11"
     # renovate: datasource=github-releases depName=prometheus/prometheus
     prometheus = "3.16.0"
-    # renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter
+    # renovate: datasource=github-releases depName=prometheus-community/smartctl_exporter
     smartctl_exporter = "0.15.0"
   }
   navidrome = {
