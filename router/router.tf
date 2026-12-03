@@ -1,10 +1,21 @@
 locals {
+  # names below the public domain that the LAN resolves locally, add new ones here
+  local_hosts = merge(
+    { for key, node in var.cluster : node.target => node.ipv4_address if key != "name" },
+    {
+      # any member serves the cluster API, node-1 is just one of them, for no special reason
+      (var.cluster.name) = var.cluster.node-1.ipv4_address
+      "eth"              = var.tessier_address
+    },
+  )
+
   dhcp = templatefile("${path.module}/dhcp.tftpl", {
     cluster         = var.cluster
-    public_domain   = var.public_domain
-    caddy_address   = var.caddy_address
-    caddy_names     = var.caddy_names
     tessier_address = var.tessier_address
+    dns_overrides = merge(
+      { for name, address in local.local_hosts : "${name}.${var.public_domain}" => address },
+      { for name in var.caddy_names : name => var.caddy_address },
+    )
   })
 
   network = templatefile("${path.module}/network.tftpl", {

@@ -19,20 +19,8 @@ config dnsmasq
 	option localuse '0'
 	option noresolv '1'
 	option strictorder '1'
-	list address '/${cluster.name}.${public_domain}/${cluster.node-1.ipv4_address}'
-	list address '/${cluster.node-1.target}.${public_domain}/${cluster.node-1.ipv4_address}'
-	list address '/${cluster.node-2.target}.${public_domain}/${cluster.node-2.ipv4_address}'
-	list address '/${cluster.node-3.target}.${public_domain}/${cluster.node-3.ipv4_address}'
-	list address '/${cluster.node-4.target}.${public_domain}/${cluster.node-4.ipv4_address}'
-	list address '/eth.${public_domain}/${tessier_address}'
-	list server '/${cluster.name}.${public_domain}/'
-	list server '/${cluster.node-1.target}.${public_domain}/'
-	list server '/${cluster.node-2.target}.${public_domain}/'
-	list server '/${cluster.node-3.target}.${public_domain}/'
-	list server '/${cluster.node-4.target}.${public_domain}/'
-	list server '/eth.${public_domain}/'
-%{ for name in caddy_names ~}
-	list address '/${name}/${caddy_address}'
+%{ for name, address in dns_overrides ~}
+	list address '/${name}/${address}'
 	list server '/${name}/'
 %{ endfor ~}
 
