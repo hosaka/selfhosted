@@ -76,7 +76,7 @@ versions = {
   }
   navidrome = {
     # renovate: datasource=github-releases depName=navidrome/navidrome
-    navidrome = "0.64.2"
+    navidrome = "0.65.0"
   }
   notify = {
     # renovate: datasource=github-releases depName=gotify/server
