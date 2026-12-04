@@ -55,9 +55,16 @@ There are also various 3D printed enclosures, bits and bobs. I have a small [par
 
 M920q PCs are clustered together using [IncusOS](https://linuxcontainers.org/incus-os/) responsible for OCI and VM instances that run individual services while the mITX takes on the NAS responsibilities is also a part of the cluster. [OpenTofu](https://opentofu.org) is used for "Infra as Code" configuration.
 
-> I have previously ran the services with docker compose but decided to switch to a virtualization platform due to running out of compute power on the NAS and having to deal with outages when the NAS had to either go down for maintenance or otherwise had a bad day and would bring my whole stack down. I initially reached for [Proxmox VE](https://www.proxmox.com) as a battle tested hypervisor but settled on [IncusOS](https://linuxcontainers.org/incus-os/) for its simplicity, immutability and being able to almost entirely set it up using IaC. My Docker to Incus migration is documented in [docs/incus-migration](docs/incus-migration.md). For the last docker compose version see commit `5bed864b9d`.
+<details><summary>
 
-> I have previously attempted to run containers using rootless podman with moderate success, but inter-container networking was difficult and at times too slow (slurp4netns). The fact that other tools like kustomize are needed to have a flexible configuration was another downside. Podman Quadlets have been available since but requires systemd. Perhaps I will revisit podman again someday. For the last podman version see commit `9dcddc6c6d`.
+#### Previously
+</summary>
+
+- I used to run the services with docker compose but decided to switch to a virtualization platform due to running out of compute power on the NAS and having to deal with outages when the NAS had to either go down for maintenance or otherwise had a bad day and would bring my whole stack down. I initially reached for [Proxmox VE](https://www.proxmox.com) as a battle tested hypervisor but settled on [IncusOS](https://linuxcontainers.org/incus-os/) for its simplicity, immutability and being able to almost entirely set it up using IaC. My Docker to Incus migration is documented in [docs/incus-migration](docs/incus-migration.md). For the last docker compose version see commit `5bed864b9d`.
+
+- I attempted to run containers using rootless podman with moderate success, but inter-container networking was difficult and at times too slow (slurp4netns). The fact that other tools like kustomize are needed to have a flexible configuration was another downside. Podman Quadlets have been available since but requires systemd. Perhaps I will revisit podman again someday. For the last podman version see commit `9dcddc6c6d`.
+</details>
+
 
 ### Setup
 
@@ -109,7 +116,13 @@ A [frp server](https://github.com/fatedier/frp) on a VPS is the entrypoint with 
 
 The home network is managed with an OpenWrt router. See the [router module](router/router.tf).
 
-> I have previously ran Cloudflare Tunnel but decided to ditch it in favour of having more control over non HTTP traffic and more control over my traffic in general. Using Fast Reverse Proxy makes TCP/UDP much easier to work with and in most cases doesn't require connecting client to install any additional software. For the last CF Tunnel version see commit `b904227fc6`.
+<details><summary>
+
+#### Previously
+</summary>
+
+- I used to run Cloudflare Tunnel but decided to ditch it in favour of having more control over non HTTP traffic and more control over my traffic in general. Using Fast Reverse Proxy makes TCP/UDP much easier to work with and in most cases doesn't require connecting client to install any additional software. For the last CF Tunnel version see commit `b904227fc6`.
+</details>
 
 #### OVN
 
@@ -164,7 +177,13 @@ The state and saved plans are encrypted too (as configured in [state.tf](state.t
 
 The state lives in a versioned S3 bucket, so every clone works from the latest one and earlier versions stay recoverable. The bucket, its endpoint and the credentials are in `state.s3.tfbackend`, encrypted like the secrets, and `just init` passes it to `tofu init`.
 
-> I have previously used `sops` to manage secrets but plain age turned out to be enough.
+<details><summary>
+
+#### Previously
+</summary>
+
+- I have used `sops` to manage secrets but plain age turned out to be enough.
+</details>
 
 ## Updating
 
@@ -206,7 +225,13 @@ Before each reboot the script waits until every Linstor replica is in sync and c
 
 My backup solution is a mix of Incus snapshots and [Backrest](https://github.com/garethgeorge/backrest). Backups are stored both locally and remotely. For details on how it all works see [docs/backups](docs/backups.md).
 
-> I have previously managed backups using `restic` and `resticprofile`. See the [archive/restic/README.md](archive/restic/README.md) for details.
+<details><summary>
+
+#### Previously
+</summary>
+
+- I used to manage backups using `restic` and `resticprofile`. See the [archive/restic/README.md](archive/restic/README.md) for details.
+</details>
 
 ## Power
 
