@@ -64,6 +64,7 @@ notifier:
 identity_validation:
   reset_password:
     jwt_secret: "${jwt_secret}"
+    jwt_lifespan: 1d
 
 password_policy:
   zxcvbn:
