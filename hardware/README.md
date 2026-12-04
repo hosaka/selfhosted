@@ -15,3 +15,24 @@ Runtime dependencies:
 - `libglvnd` (libGL, libGLX, libEGL, libOpenGL)
 - OpenGL driver (`mesa` or the NVIDIA driver)
 - `libX11` (plus `Xwayland` if running on Wayland)
+
+### Usage
+
+The tool is still a work in progress, refer to the built-in help:
+```sh
+> uv run fab --help
+usage: fab [-h] command ...
+
+Work with parametric rack parts.
+
+positional arguments:
+  command
+    preview   preview a part, rebuilds each time it is saved
+    edit      tune the part parameters next to a live viewport
+    render    render the part next to its file as PNG and/or JPG
+    export    write the part next to its file as STL and/or STEP
+
+options:
+  -h, --help  show this help message and exit
+```
+

@@ -14,34 +14,46 @@ My selfhosted config.
 ## Hardware
 
 **The Rack**
-
-- KeepLiNK KP-9000-9XH-X 8x2.5 Gb and 1x10Gb Unmanaged Switch
-- 3x Lenovo M920q Tiny PCs, each with 2x Kioxia XG6 256GB NVME, 2x SK Hynix DDR4 PC4-2666V 8GB and 2.5 GbE Intel I226-V NIC
-- ShrikeLab PDU V1 with 5x 65W USB-C outputs, based on Meanwell HRP-300-24 PSU
-- GeeekPi 1U Quad Fan Cooling Panel with 4x Noctua NF-A8 PWM fans
 - 12U 10" DeskPi RackMate T2 Black Version
+- GeeekPi 1U Quad Fan Cooling Panel with 4x Noctua NF-A8 PWM
+
+**Network**
+- KeepLiNK KP-9000-9XH-X 8x2.5Gb and 1x10Gb Unmanaged Switch
+- QNAP QHora-301W WiFi 6 2x10Gb and 4x1Gb Router with OpenWrt
+
+**Compute**
+- 3x Lenovo M920q Tiny PCs, each with:
+  - Intel i5 8500T 2.10GHz 6 core
+  - SK Hynix DDR4 PC4-2666V 2x8GB
+  - Kioxia XG6 NVME 2x256GB
+  - Intel I226-V NIC 2.5GbE
+
+- Gigabyte B550I Mini ITX, with:
+  - Ryzen 5 5600G 3.9GHz 6 core
+  - Sparkle Intel Arc A310 ECO 4GB
+  - XPG GAMMIX D45 DDR4-3200 2x16GB
+  - WD Blue SN550 NVME 1TB
+  - Kingston Q500 SSD 2x240GB
+  - WD Red 5400 RPM 5x8TB
+  - RTL8125 NIC 2.5GbE
+
+**Power**
+- ShrikeLab PDU V1 5x65W USB-C outputs, based on Meanwell HRP-300-24 PSU
+- Silverstone SX650-G 650W SFX
 - APC BK750M-JP 750VA/450W UPS
 
-**The NAS**
-
-- Ryzen 5 5600G 3.9GHz 6 core
-- Gigabyte B550I Mini ITX
-- XPG GAMMIX D45 DDR4-3200 2x16GB
-- WD Blue SN550 NVME 1TB
-- Kingston Q500 SSD 2x240GB
-- WD Red 5400 RPM 5x8TB
-- Silverstone SX650-G 650W SFX
-- Intel I350-T4 4x1Gb NIC
-- APC BK500JP UPS
+**Spares**
 - Dual Edge TPU M.2
 - Dual Edge TPU PCIe Adapter
-- Jonsbo N1 Mini ITX
+- Intel I350-T4 4x1Gb NIC
+
+There are also various 3D printed enclosures, bits and bobs. I have a small [parametric rack](hardware/README.md) tool that I use for making printable parts although it's a bit rough around the edges.
 
 ## Software
 
 ### Orchestration
 
-M920q PCs are clustered together using [IncusOS](https://linuxcontainers.org/incus-os/) responsible for OCI and VM instances that run individual services while the mITX machine takes on the NAS responsibilities. [OpenTofu](https://opentofu.org) is used for "Infra as Code" configuration.
+M920q PCs are clustered together using [IncusOS](https://linuxcontainers.org/incus-os/) responsible for OCI and VM instances that run individual services while the mITX takes on the NAS responsibilities is also a part of the cluster. [OpenTofu](https://opentofu.org) is used for "Infra as Code" configuration.
 
 > I have previously ran the services with docker compose but decided to switch to a virtualization platform due to running out of compute power on the NAS and having to deal with outages when the NAS had to either go down for maintenance or otherwise had a bad day and would bring my whole stack down. I initially reached for [Proxmox VE](https://www.proxmox.com) as a battle tested hypervisor but settled on [IncusOS](https://linuxcontainers.org/incus-os/) for its simplicity, immutability and being able to almost entirely set it up using IaC. My Docker to Incus migration is documented in [docs/incus-migration](docs/incus-migration.md). For the last docker compose version see commit `5bed864b9d`.
 
@@ -95,6 +107,8 @@ incus info --project internal linstor-controller
 
 A [frp server](https://github.com/fatedier/frp) on a VPS is the entrypoint with Caddy acting as a reverse proxy to other services. See the [ingress/](ingress/) configuration for more details.
 
+The home network is managed with an OpenWrt router. See the [router module](router/router.tf).
+
 > I have previously ran Cloudflare Tunnel but decided to ditch it in favour of having more control over non HTTP traffic and more control over my traffic in general. Using Fast Reverse Proxy makes TCP/UDP much easier to work with and in most cases doesn't require connecting client to install any additional software. For the last CF Tunnel version see commit `b904227fc6`.
 
 #### OVN
@@ -119,8 +133,6 @@ output "ingress" {
 }
 ```
 
-Validation in `variables.tf` rejects duplicate MACs or IPs and addresses outside the subnet. Services take addresses from `.10` up to the DHCP range `.200`.
-
 For a new instance, print a line for its module's block with the lowest free address and an unused locally administered MAC. Add it to `addresses.auto.tfvars` before generating the next one, the recipe only knows the addresses already in the file:
 
 ```bash
@@ -130,18 +142,14 @@ just new service awesome
 
 OCI containers with a static address skip DHCP, the `oci` profile gives them OpenWrt as DNS server and `incus` as search domain, OVN answers `<instance>.incus` itself. System containers can't have that profile, they take an address from OVN's DHCP range through the `default` profile.
 
-#### Boot order
-
-When a node boots, Incus starts its instances one by one by `boot.autostart.priority`, and stops them in batches by `boot.stop.priority` on shutdown: `linstor-controller` and the OVN central containers first and last (100/-100), `nut` after them (-200, see [UPS](#ups)), databases, caches through the `datastore` profile (50/-50), everything else at 0. The `default` profile sets priority 0 on purpose, Incus starts instances without any priority first and all at once, before the prioritised ones. When adding a new database instance use `datastore` profile.
-
 ### Configuration
 
-All applications are configured with a single [secrets.auto.tfvars.age](secrets.auto.tfvars.age) and encrypted with [age](https://age-encryption.org/). Same thing goes for other certs and keys ending with `.age`. They are encrypted for every YubiKey in [recipients.txt](recipients.txt) with [age-plugin-yubikey](https://github.com/str4d/age-plugin-yubikey), and any one of them can decrypt them. With a YubiKey plugged in, decrypt the files that changed since the last time:
+All applications are configured with a single [secrets.auto.tfvars.age](secrets.auto.tfvars.age) and encrypted with [age](https://age-encryption.org/). Same thing goes for other certs and keys ending with `.age`. Secrets are encrypted with [age-plugin-yubikey](https://github.com/str4d/age-plugin-yubikey) for every YubiKey in [recipients.txt](recipients.txt) and any one these recipients can decrypt. With a YubiKey plugged in, decrypt the files that changed since the last time:
 ```bash
 just decrypt
 ```
 
-After changing the secrets, encrypt them back for git storage. Like `decrypt`, it only touches files that changed, and a new file gets encrypted by naming it:
+After changing the secrets, encrypt them back for git storage. Like `decrypt`, it only touches files that changed. A new file can be encrypted by naming it directly:
 ```bash
 just encrypt
 just encrypt path/to/new.key
@@ -202,6 +210,9 @@ My backup solution is a mix of Incus snapshots and [Backrest](https://github.com
 
 ## Power
 
+> [!NOTE]
+> These are only the NAS measurements. I should redo this for the whole rack.
+
 - 1 WD Red 5400 RPM 8TB drive consumes about 6W of power.
 - At standby with all drives powered ON the consumption is 77W (default BIOS)
 - At standby with all drives powered OFF the consumption is 45W (default BIOS)
@@ -221,6 +232,10 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 - [ ] [Safe{Wallet}](https://github.com/safe-global/safe-wallet-web) for multisig wallets
 
 ### Hardware
+
+- [ ] [BPI-R4 Pro 8X](www.bpi-shop.com/products/bananapibpi-r4propackagecombination.html) to replace the QHora router
+- [ ] [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX with a rack enclosure for it
+- [ ] Some kind of PDU compatible with a 10 inch rack
 
 ## Mirrors
 This repository is hosted on [Forgejo](https://code.hosaka.cc/hosaka/selfhosted) which mirrors to the following git forges:
