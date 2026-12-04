@@ -8,10 +8,11 @@ locals {
   alloy_configs = {
     for node in var.log_collectors :
     node => templatefile("${path.module}/alloy.alloy.tftpl", {
-      node        = node
-      loki_url    = "http://${var.addresses.loki.ipv4}:${local.loki_ports.api}/loki/api/v1/push"
-      syslog_port = local.alloy_ports.syslog
-      ansi        = "(?:\\\\x1b\\\\[[0-9;]*m)*"
+      node          = node
+      loki_url      = "http://${var.addresses.loki.ipv4}:${local.loki_ports.api}/loki/api/v1/push"
+      syslog_port   = local.alloy_ports.syslog
+      syslog_sender = local.syslog_senders[node]
+      ansi          = "(?:\\\\x1b\\\\[[0-9;]*m)*"
     })
   }
 
@@ -20,6 +21,8 @@ locals {
     for i, node in sort(var.log_collectors) :
     node => sort(var.log_collectors)[(i + 1) % length(var.log_collectors)]
   }
+
+  syslog_senders = { for sender, receiver in local.syslog_receivers : receiver => sender }
 }
 
 # Each member runs an Alloy that tails the console output LXC writes for every
@@ -84,7 +87,7 @@ resource "null_resource" "alloy_restart" {
 # IncusOS forwards each member's journal to the Alloy on the next member, so a member's boot gets logged too:
 # netlogd re-sends the journal as soon as the network is up, while the member's own Alloy only starts with
 # its instances, and UDP drops whatever has no listener. Members reboot one at a time, so the receiving one
-# is up, and Alloy labels lines with the member in their syslog hostname, not with its own.
+# is up, and its Alloy labels the lines with the member that sends them, not with its own.
 # The provider has no resource for this IncusOS API.
 # UDP because the systemd-netlogd in IncusOS doesn't have rfc5425 nor separates messages over TCP.
 resource "null_resource" "host_syslog" {

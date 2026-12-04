@@ -321,7 +321,9 @@ loki.process "console" {
   }
 }
 
-// IncusOS forwards another member's journal here (systemd-netlogd, RFC 5424 over UDP), see host_syslog in alloy.tf.
+// IncusOS on ${syslog_sender} forwards its journal here (systemd-netlogd, RFC 5424 over UDP), see host_syslog in
+// alloy.tf. The location comes from the sender, not the syslog hostname, which is "localhost" for boot lines
+// logged before the hostname is set.
 loki.source.syslog "host" {
   listener {
     address                = "0.0.0.0:${syslog_port}"
@@ -329,7 +331,8 @@ loki.source.syslog "host" {
     use_incoming_timestamp = true
 
     labels = {
-      type = "host",
+      type     = "host",
+      location = "${syslog_sender}",
     }
   }
 
@@ -341,13 +344,6 @@ loki.source.syslog "host" {
 // with the syslog severities renamed to the levels Loki and Logs Drilldown know
 loki.relabel "host" {
   forward_to = []
-
-  // the member that sent the line, from its hostname, e.g. location="node-4"
-  rule {
-    source_labels = ["__syslog_message_hostname"]
-    regex         = "([^.]+).*"
-    target_label  = "location"
-  }
 
   rule {
     source_labels = ["__syslog_message_app_name"]
