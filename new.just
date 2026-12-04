@@ -144,12 +144,38 @@ user:
 
     cat >&2 <<EOF
 
-    Add the new user in secrets.auto.tfvars, run \`just apply users\` and tell them to:
+    Add the new user in secrets.auto.tfvars, run \`just apply users\` and
+    \`just new invite $username\`, then tell them to:
 
-    Go to https://auth.$domain, click "Reset password?" and enter $email.
-    Open the link in the email within 5 minutes and choose a password.
+    Open the link in the email from Authelia within a day and choose a password.
     Then sign in with $username or $email.
     EOF
+
+[arg('username', help='Their key in `users` in secrets.auto.tfvars')]
+[doc('email a user the link to choose their password, valid for a day')]
+invite username: (onpath 'tofu') (onpath 'curl') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    username={{ quote(username) }}
+    domain=$(sed -n 's/^public_domain *= *"\(.*\)"$/\1/p' environment.auto.tfvars)
+    if [ -z "$domain" ]; then
+      error "no public_domain found in environment.auto.tfvars"
+    fi
+
+    # Authelia answers OK for unknown users too, so check that the user was applied
+    users=$(tofu state list module.users.lldap_user.users)
+    if ! grep -qxF "module.users.lldap_user.users[\"$username\"]" <<<"$users"; then
+      error "$username isn't in LLDAP, add them to secrets.auto.tfvars and run \`just apply users\` first"
+    fi
+
+    response=$(jq -n --arg username "$username" '{$username}' |
+      curl -fsS --json @- "https://auth.$domain/api/reset-password/identity/start")
+    if ! jq -e '.status == "OK"' <<<"$response" >/dev/null; then
+      error "Authelia didn't send the email: $response"
+    fi
+    success "emailed $username the link to choose their password, valid for a day"
 
 [doc('add a plugged in YubiKey to recipients.txt and re-encrypt every .age file')]
 key: (onpath 'age') (onpath 'age-plugin-yubikey') (onpath 'git')
