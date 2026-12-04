@@ -7,6 +7,53 @@ locals {
     db               = 5432
     valkey           = 6379
   }
+
+  # see: https://github.com/immich-app/immich/blob/main/docs/docs/install/config-file.md
+  immich_config = sensitive(jsonencode({
+    server = {
+      externalDomain = "https://immich.${var.public_domain}"
+    }
+    oauth = {
+      enabled                 = true
+      autoRegister            = true
+      issuerUrl               = "https://auth.${var.public_domain}/.well-known/openid-configuration"
+      clientId                = var.secrets.oidc_client_id
+      clientSecret            = var.secrets.oidc_client_secret
+      scope                   = "openid email profile immich"
+      buttonText              = "Login with Authelia"
+      profileSigningAlgorithm = "RS256"
+    }
+    passwordLogin = {
+      enabled = false
+    }
+    ffmpeg = {
+      accel = "qsv"
+    }
+    storageTemplate = {
+      enabled = true
+    }
+    backup = {
+      database = {
+        enabled = false
+      }
+    }
+    newVersionCheck = {
+      enabled = false
+    }
+    notifications = {
+      smtp = {
+        enabled = true
+        from    = coalesce(var.smtp_sender, "Immich <immich@${var.public_domain}>")
+        transport = {
+          host     = var.secrets.smtp_host
+          port     = var.smtp_port
+          secure   = var.smtp_secure
+          username = var.secrets.smtp_username
+          password = var.secrets.smtp_password
+        }
+      }
+    }
+  }))
 }
 
 resource "incus_storage_volume" "immich_thumbs" {
@@ -86,14 +133,24 @@ resource "incus_instance" "immich" {
     properties = var.addresses.immich.nic
   }
 
+  file {
+    content            = local.immich_config
+    target_path        = "/config/immich.json"
+    mode               = "0600"
+    create_directories = true
+  }
+
   wait_for {
     type = "ipv4"
   }
 
   config = {
-    "environment.IMMICH_ENV"        = "production"
-    "environment.IMMICH_LOG_LEVEL"  = var.log_level
-    "environment.IMMICH_LOG_FORMAT" = "json"
+    "oci.entrypoint" = "tini -- /bin/bash -c 'while [ ! -f /config/immich.json ]; do sleep 1; done; exec start.sh'"
+
+    "environment.IMMICH_CONFIG_FILE" = "/config/immich.json"
+    "environment.IMMICH_ENV"         = "production"
+    "environment.IMMICH_LOG_LEVEL"   = var.log_level
+    "environment.IMMICH_LOG_FORMAT"  = "json"
     # can be removed when https://github.com/immich-app/immich/pull/33480 is released
     "environment.IMMICH_HOST"                       = "0.0.0.0"
     "environment.IMMICH_TELEMETRY_INCLUDE"          = "all"
@@ -247,7 +304,8 @@ resource "incus_instance" "immich_valkey" {
 
 resource "null_resource" "immich_restart" {
   triggers = {
-    config = nonsensitive(sha1(jsonencode(incus_instance.immich.config)))
+    config        = nonsensitive(sha1(jsonencode(incus_instance.immich.config)))
+    immich_config = nonsensitive(sha1(local.immich_config))
   }
 
   provisioner "local-exec" {

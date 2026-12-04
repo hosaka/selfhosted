@@ -8,11 +8,29 @@ variable "db_name" {
   default = "immich"
 }
 
+variable "smtp_sender" {
+  type    = string
+  default = null
+}
+
+variable "smtp_port" {
+  type    = number
+  default = 465
+}
+
+variable "smtp_secure" {
+  type    = bool
+  default = true # implicit ssltls, false means starttls
+}
+
 variable "secrets" {
   type = object({
-    db_username = optional(string, "postgres")
-    db_password = string
-    # unused for now, oauth is configured in the admin settings and stored in the database
+    db_username        = optional(string, "postgres")
+    db_password        = string
+    smtp_host          = string
+    smtp_username      = string
+    smtp_password      = string
+    oidc_client_id     = string
     oidc_client_secret = string
   })
 }
