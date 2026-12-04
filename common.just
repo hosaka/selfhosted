@@ -14,15 +14,17 @@ if [ -t 2 ]; then
 else
   bold='' red='' green='' yellow='' blue='' magenta='' reset=''
 fi
-info() { printf '%s\n' "$bold$blue[$tag]$reset $*" >&2; }
-success() { printf '%s\n' "$bold$green[$tag]$reset $*" >&2; }
-header() { printf '%s\n' "$bold$magenta[$tag]$reset $*" >&2; }
-warning() { printf '%s\n' "$yellow[$tag] $*$reset" >&2; }
-error() { printf '%s\n' "$red[$tag] $*$reset" >&2; exit 1; }
+_prefix() { printf -v prefix '[%s][%(%T)T]' "$tag" -1; }
+info() { _prefix; printf '%s\n' "$bold$blue$prefix$reset $*" >&2; }
+success() { _prefix; printf '%s\n' "$bold$green$prefix$reset $*" >&2; }
+header() { _prefix; printf '%s\n' "$bold$magenta$prefix$reset $*" >&2; }
+warning() { _prefix; printf '%s\n' "$yellow$prefix $*$reset" >&2; }
+error() { _prefix; printf '%s\n' "$red$prefix $*$reset" >&2; exit 1; }
 yono() {
   local default=n choices='[y/N]' answer
   if [ "${1:-}" = -y ]; then default=y choices='[Y/n]'; shift; fi
-  printf '%s ' "$bold$yellow[$tag]$reset $* $choices" >&2
+  _prefix
+  printf '%s ' "$bold$yellow$prefix$reset $* $choices" >&2
   read -r answer || answer=
   case ${answer:-$default} in [Yy] | [Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
 }

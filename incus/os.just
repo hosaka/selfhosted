@@ -411,7 +411,7 @@ _wait what check *args:
     #!/usr/bin/env bash
     set -uo pipefail
     {{ logger }}
-    info "$(date +%T) waiting for {{ what }}"
+    info "waiting for {{ what }}"
     check={{ quote(check) }} last='' since=$SECONDS reattached=false
     while :; do
       out=$({{ just }} os::{{ check }} {{ args }} 2>&1) && break
@@ -420,7 +420,7 @@ _wait what check *args:
       fi
       if [ "$out" != "$last" ]; then
         more=$(($(wc -l <<<"$out") - 1))
-        info "$(date +%T)   ${out%%$'\n'*}$([ "$more" -eq 0 ] || echo " and $more more")"
+        info "  ${out%%$'\n'*}$([ "$more" -eq 0 ] || echo " and $more more")"
         last=$out since=$SECONDS
       elif [ "$check" = synced ] && ((SECONDS - since >= 300)); then
         if $reattached; then
