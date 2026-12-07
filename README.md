@@ -4,13 +4,6 @@
 
 My selfhosted config.
 
-## AI Use
-
-> | How | Why |
-> | :--- | :--- |
-> | ![AI:R](https://github.com/jdonszelmann/0rwx.com/blob/main/static/50x50/AI-R-50x50.png?raw=true) | [AI:R](http://0rwx.com) **I use LLMs to learn new concepts, explore alternative approaches, error check myself and debug issues by allowing read-only access to services and metrics.** |
-> | ![AI:W](https://github.com/jdonszelmann/0rwx.com/blob/main/static/50x50/AI-W-50x50.png?raw=true) | [AI:W](http://0rwx.com) **I use LLMs to write all the metrics parsing, log scraping, alert rules and dashboards. It is not something that intrests me and code quality is not important.** |
-
 ## Hardware
 
 **The Rack**
@@ -112,7 +105,7 @@ incus info --project internal linstor-controller
 
 ### Network
 
-A [frp server](https://github.com/fatedier/frp) on a VPS is the entrypoint with Caddy acting as a reverse proxy to other services. See the [ingress/](ingress/) configuration for more details.
+A [frp server](https://github.com/fatedier/frp) on a VPS is the entrypoint with Caddy acting as a reverse proxy to other services. See a brief overview of how various clients can access services in [Ingress Documentation](docs/ingress.md) or see the [ingress/](ingress/) module for more details.
 
 The home network is managed with an OpenWrt router. See the [router module](router/router.tf).
 
@@ -261,6 +254,12 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 - [ ] [BPI-R4 Pro 8X](www.bpi-shop.com/products/bananapibpi-r4propackagecombination.html) to replace the QHora router
 - [ ] [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX with a rack enclosure for it
 - [ ] Some kind of PDU compatible with a 10 inch rack
+
+## AI Use
+> | How | Why |
+> | :--- | :--- |
+> | ![AI:R](https://github.com/jdonszelmann/0rwx.com/blob/main/static/50x50/AI-R-50x50.png?raw=true) | [AI:R](http://0rwx.com) **I use LLMs to learn new concepts, explore alternative approaches, error check myself and debug issues by allowing read-only access to services and metrics.** |
+> | ![AI:W](https://github.com/jdonszelmann/0rwx.com/blob/main/static/50x50/AI-W-50x50.png?raw=true) | [AI:W](http://0rwx.com) **I use LLMs to write all the metrics parsing, log scraping, alert rules and dashboards. It is not something that intrests me and code quality is not important.** |
 
 ## Mirrors
 This repository is hosted on [Forgejo](https://code.hosaka.cc/hosaka/selfhosted) which mirrors to the following git forges:
