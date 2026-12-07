@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" role="img" aria-labelledby="title desc">
+<title id="title">At home</title><desc id="desc">A device at home asks OpenWrt for a name and gets Caddy's address on OVN. The connection is routed to Caddy, which serves public, private and local names alike, and sign-in through Authelia, which checks LLDAP.</desc>
+<style>text{font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}.t{font-size:24px;font-weight:600;fill:#c0caf5}.st{font-size:15px;fill:#a9b1d6}.zl{font-size:14px;font-weight:600;fill:#9aa5ce}.nn{font-size:17px;font-weight:600;fill:#c0caf5}.ns{font-size:13.5px;fill:#a9b1d6}.el{font-size:13.5px;fill:#a9b1d6;paint-order:stroke;stroke-width:6px;stroke-linejoin:round}.lg{font-size:14px;fill:#a9b1d6}.dim{opacity:.38}.tok{stroke:#1a1b26;stroke-width:2.5}@media (prefers-reduced-motion:reduce){.tok{display:none}}</style>
+<rect width="1280" height="760" fill="#1a1b26"/>
+<text class="t" x="24" y="40">At home</text>
+<text class="st" x="24" y="66">OpenWrt answers every name with Caddy's address, and Caddy serves every site to the LAN.</text>
+<rect x="11" y="88" width="238" height="604" rx="12" fill="#1a1b26" stroke="#292e42" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text class="zl" x="26" y="114">Internet</text>
+<rect x="255" y="88" width="204" height="604" rx="12" fill="#1f2335" stroke="#292e42" stroke-width="1.5"/>
+<text class="zl" x="270" y="114">VPS</text>
+<rect x="465" y="88" width="214" height="604" rx="12" fill="#1f2335" stroke="#292e42" stroke-width="1.5"/>
+<text class="zl" x="480" y="114">LAN</text>
+<rect x="685" y="88" width="584" height="604" rx="12" fill="#24283b" stroke="#292e42" stroke-width="1.5"/>
+<text class="zl" x="700" y="114">OVN</text>
+<path d="M130.0 363.0 L130.0 202.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M193.2 363.0 L293.8 312.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M507.8 363.0 L415.2 312.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M444.0 265.0 L728.0 215.9" fill="none" stroke="#3b4261" stroke-width="1.5" stroke-dasharray="8 6"/>
+<path d="M820.0 232.0 L820.0 363.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M566.0 578.0 L566.0 427.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M222.0 398.1 L227.4 398.8 L239.3 400.7 L251.0 402.8 L262.7 405.3 L274.2 408.0 L285.7 411.1 L297.2 414.5 L308.5 418.2 L319.8 422.2 L330.9 426.5 L342.0 431.1 L353.1 436.0 L364.0 441.2 L374.9 446.8 L385.6 452.6 L396.3 458.8 L407.0 465.2 L417.5 472.0 L428.0 479.0 L438.3 486.4 L448.6 494.1 L458.9 502.0 L469.0 510.3 L479.1 518.9 L489.0 527.8 L498.9 537.0 L508.8 546.5 L518.5 556.3 L528.2 566.5 L537.7 576.9 L538.7 578.0" fill="none" stroke="#3b4261" stroke-width="1.5" stroke-dasharray="8 6"/>
+<path d="M130.0 427.0 L130.0 578.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M474.0 610.0 L222.0 610.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M1145.0 476.0 L1145.0 510.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M912.0 395.0 L965.0 395.0 L965.0 444.0 L1038.0 444.0" fill="none" stroke="#3b4261" stroke-width="1.5"/>
+<path d="M566.0 202.0 L566.0 363.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="566.0,363.0 561.0,353.0 571.0,353.0" fill="#a9b1d6"/>
+<text class="el" x="576" y="287" text-anchor="start" stroke="#1f2335">DNS, HTTPS</text>
+<path d="M658.0 395.0 L728.0 395.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="728.0,395.0 718.0,400.0 718.0,390.0" fill="#a9b1d6"/>
+<path d="M1145.0 574.0 L1145.0 608.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="1145.0,608.0 1140.0,598.0 1150.0,598.0" fill="#a9b1d6"/>
+<text class="el" x="1155" y="596" text-anchor="start" stroke="#24283b">LDAP</text>
+<path d="M912.0 395.0 L965.0 395.0 L965.0 150.0 L1038.0 150.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="1038.0,150.0 1028.0,155.0 1028.0,145.0" fill="#a9b1d6"/>
+<path d="M912.0 395.0 L965.0 395.0 L965.0 248.0 L1038.0 248.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="1038.0,248.0 1028.0,253.0 1028.0,243.0" fill="#a9b1d6"/>
+<path d="M912.0 395.0 L965.0 395.0 L965.0 346.0 L1038.0 346.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="1038.0,346.0 1028.0,351.0 1028.0,341.0" fill="#a9b1d6"/>
+<path d="M912.0 395.0 L965.0 395.0 L965.0 542.0 L1038.0 542.0" fill="none" stroke="#a9b1d6" stroke-width="2.2"/>
+<polygon points="1038.0,542.0 1028.0,547.0 1028.0,537.0" fill="#a9b1d6"/>
+<circle class="tok" r="7" fill="#9ece6a" opacity="0"><animateMotion dur="6.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0147;0.5659;1" path="M566.0 170.0 L566.0 395.0 L820.0 395.0 L965.0 395.0 L965.0 150.0 L1145.0 150.0"/><animate attributeName="opacity" dur="6.80s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0147;0.0441;0.5659;0.5954;1"/>
+</circle>
+<circle class="tok" r="7" fill="#7aa2f7" opacity="0"><animateMotion dur="6.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0956;0.5954;1" path="M566.0 170.0 L566.0 395.0 L820.0 395.0 L965.0 395.0 L965.0 248.0 L1145.0 248.0"/><animate attributeName="opacity" dur="6.80s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0956;0.1251;0.5954;0.6248;1"/>
+</circle>
+<circle class="tok" r="7" fill="#bb9af7" opacity="0"><animateMotion dur="6.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.1766;0.6248;1" path="M566.0 170.0 L566.0 395.0 L820.0 395.0 L965.0 395.0 L965.0 346.0 L1145.0 346.0"/><animate attributeName="opacity" dur="6.80s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1766;0.2060;0.6248;0.6542;1"/>
+</circle>
+<circle class="tok" r="7" fill="#e0af68" opacity="0"><animateMotion dur="6.80s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.2575;0.8087;1" path="M566.0 170.0 L566.0 395.0 L820.0 395.0 L965.0 395.0 L965.0 542.0 L1145.0 542.0 L1145.0 640.0"/><animate attributeName="opacity" dur="6.80s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2575;0.2869;0.8087;0.8382;1"/>
+</circle>
+<g class="dim"><rect x="40.0" y="140.0" width="180" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="130" y="166" text-anchor="middle">Public DNS</text><text class="ns" x="130" y="186" text-anchor="middle">wildcard to the VPS</text></g>
+<g class="dim"><rect x="40.0" y="365.0" width="180" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="130" y="391" text-anchor="middle">Device</text><text class="ns" x="130" y="411" text-anchor="middle">away</text></g>
+<g class="dim"><rect x="40.0" y="580.0" width="180" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="130" y="606" text-anchor="middle">STUN</text><text class="ns" x="130" y="626" text-anchor="middle">public server</text></g>
+<g class="dim"><rect x="272.0" y="250.0" width="170" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="357" y="276" text-anchor="middle">frps</text><text class="ns" x="357" y="296" text-anchor="middle">tunnel server</text></g>
+<g><rect x="476.0" y="140.0" width="180" height="60" rx="9" fill="#16161e" stroke="#a9b1d6" stroke-width="1.5"/><text class="nn" x="566" y="166" text-anchor="middle">Device</text><text class="ns" x="566" y="186" text-anchor="middle">home</text></g>
+<g><rect x="476.0" y="365.0" width="180" height="60" rx="9" fill="#16161e" stroke="#a9b1d6" stroke-width="1.5"/><text class="nn" x="566" y="391" text-anchor="middle">OpenWrt</text><text class="ns" x="566" y="411" text-anchor="middle">DNS, gateway</text></g>
+<g class="dim"><rect x="476.0" y="580.0" width="180" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="566" y="606" text-anchor="middle">Cluster</text><text class="ns" x="566" y="626" text-anchor="middle">routing peer</text></g>
+<g class="dim"><rect x="730.0" y="170.0" width="180" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="820" y="196" text-anchor="middle">frpc</text><text class="ns" x="820" y="216" text-anchor="middle">tunnel client</text></g>
+<g><rect x="730.0" y="365.0" width="180" height="60" rx="9" fill="#16161e" stroke="#a9b1d6" stroke-width="1.5"/><text class="nn" x="820" y="391" text-anchor="middle">Caddy</text><text class="ns" x="820" y="411" text-anchor="middle">reverse proxy</text></g>
+<g><rect x="1040.0" y="120.0" width="210" height="60" rx="9" fill="#16161e" stroke="#9ece6a" stroke-width="2.2"/><text class="nn" x="1145" y="146" text-anchor="middle">public.domain.tld</text><text class="ns" x="1145" y="166" text-anchor="middle">internet, NetBird, LAN</text></g>
+<g><rect x="1040.0" y="218.0" width="210" height="60" rx="9" fill="#16161e" stroke="#7aa2f7" stroke-width="2.2"/><text class="nn" x="1145" y="244" text-anchor="middle">private.domain.tld</text><text class="ns" x="1145" y="264" text-anchor="middle">NetBird, LAN</text></g>
+<g><rect x="1040.0" y="316.0" width="210" height="60" rx="9" fill="#16161e" stroke="#bb9af7" stroke-width="2.2"/><text class="nn" x="1145" y="342" text-anchor="middle">local.domain.tld</text><text class="ns" x="1145" y="362" text-anchor="middle">LAN only</text></g>
+<g class="dim"><rect x="1040.0" y="414.0" width="210" height="60" rx="9" fill="#16161e" stroke="#565f89" stroke-width="1.5"/><text class="nn" x="1145" y="440" text-anchor="middle">NetBird</text><text class="ns" x="1145" y="460" text-anchor="middle">control plane, relay</text></g>
+<g><rect x="1040.0" y="512.0" width="210" height="60" rx="9" fill="#16161e" stroke="#a9b1d6" stroke-width="1.5"/><text class="nn" x="1145" y="538" text-anchor="middle">Authelia</text><text class="ns" x="1145" y="558" text-anchor="middle">sign-in, 2FA</text></g>
+<g><rect x="1040.0" y="610.0" width="210" height="60" rx="9" fill="#16161e" stroke="#a9b1d6" stroke-width="1.5"/><text class="nn" x="1145" y="636" text-anchor="middle">LLDAP</text><text class="ns" x="1145" y="656" text-anchor="middle">users, groups</text></g>
+<circle cx="31" cy="721" r="7" fill="#9ece6a"/>
+<text class="lg" x="46" y="726">public.domain.tld</text>
+<circle cx="212.2" cy="721" r="7" fill="#7aa2f7"/>
+<text class="lg" x="227.2" y="726">private.domain.tld</text>
+<circle cx="401.0" cy="721" r="7" fill="#bb9af7"/>
+<text class="lg" x="416.0" y="726">local.domain.tld</text>
+<circle cx="574.6" cy="721" r="7" fill="#e0af68"/>
+<text class="lg" x="589.6" y="726">sign-in</text>
+</svg>
