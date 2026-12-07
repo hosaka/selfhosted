@@ -9,7 +9,7 @@ ExecStart=/usr/local/bin/cluster-watchdog \
     --service frps \
     --service frpc-dashboard \
     --url frps=http://127.0.0.1:7501/healthz \
-    --url metrics=https://metrics.{{ public_domain }}/api/health \
+    --url metrics=http://127.0.0.1:3000/api/health \
     --url gotify=https://gotify.{{ public_domain }}/health
 Environment=MAIL_FROM={{ mail_from }} MAIL_TO={{ mail_to }}
 # its own user rather than DynamicUser: dbus-daemon can't resolve a dynamic user without

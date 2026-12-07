@@ -54,5 +54,14 @@ remotePort = ${caddy_ports.http}
 transport.proxyProtocolVersion = "v2"
 
 %{ for s in services ~}
+%{ if s.vps_only != "" ~}
+[[proxies]]
+name = "${s.name}"
+type = "stcp"
+secretKey = "${frps_dashboard_secret_key}"
+localIP = "${split(":", s.vps_only)[0]}"
+localPort = ${split(":", s.vps_only)[1]}
+
+%{ endif ~}
 ${s.frpc}
 %{ endfor ~}

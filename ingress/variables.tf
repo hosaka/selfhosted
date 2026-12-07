@@ -45,10 +45,13 @@ variable "services" {
     caddy      = optional(string, "")
     caddy_apex = optional(string, "")
     frpc       = optional(string, "")
-    # site names reachable from the internet, the rest only answer on the LAN
+    # site names reachable from the internet
     public = optional(list(string), [])
-    # how LAN clients reach the site names: "local" resolves them to Caddy,
-    # "frp" keeps the public records, for names that carry more than HTTP through frp
+    # host:port that only the VPS reaches through an stcp proxy
+    vps_only = optional(string, "")
+    # how LAN clients reach the site names:
+    # - "local" resolves them to Caddy
+    # - "frp" keeps the public records (todo: should be called public instead)
     resolve_via = optional(string, "local")
   }))
   default = []

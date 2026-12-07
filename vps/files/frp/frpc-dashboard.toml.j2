@@ -15,3 +15,12 @@ type = "stcp"
 secretKey = "{{ secret_key }}"
 localIP = "127.0.0.1"
 localPort = 7501
+
+# Grafana, published by the cluster frpc, for the watchdog
+[[visitors]]
+name = "metrics-visitor"
+type = "stcp"
+serverName = "metrics"
+secretKey = "{{ secret_key }}"
+bindAddr = "127.0.0.1"
+bindPort = 3000
