@@ -251,9 +251,9 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 
 ### Hardware
 
-- [ ] [BPI-R4 Pro 8X](www.bpi-shop.com/products/bananapibpi-r4propackagecombination.html) to replace the QHora router
-- [ ] [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX with a rack enclosure for it
-- [ ] Some kind of PDU compatible with a 10 inch rack
+- [x] [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) to replace the QHora router
+- [x] [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX with a rack enclosure for it
+- [x] Some kind of PDU compatible with a 10 inch rack
 
 ## AI Use
 > | How | Why |
