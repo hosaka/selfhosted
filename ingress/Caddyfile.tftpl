@@ -38,6 +38,14 @@
 		}
 		# frp only carries TCP, don't advertise HTTP/3
 		protocols h1 h2
+
+		# NetBird's gRPC streams stay open for hours without the client
+		# sending anything, the 1m default would cut them every minute
+		# todo: rate limiting, IP banning is probably the right solution here
+		# instead of outright disabling it
+		timeouts {
+			read_body_idle -1s
+		}
 	}
 	servers :${frp_http_port} {
 		listener_wrappers {
