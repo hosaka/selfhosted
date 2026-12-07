@@ -62,6 +62,10 @@ addresses = {
   navidrome = {
     navidrome = { hwaddr = "10:66:6a:6d:71:5b", ipv4 = "10.42.0.33" }
   }
+  netbird = {
+    netbird           = { hwaddr = "02:cb:ca:12:9f:3d", ipv4 = "10.42.0.18" }
+    netbird_dashboard = { hwaddr = "02:a2:2d:11:73:9d", ipv4 = "10.42.0.19" }
+  }
   notify = {
     gotify = { hwaddr = "10:66:6a:65:54:f2", ipv4 = "10.42.0.22" }
   }

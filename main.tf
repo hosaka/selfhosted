@@ -126,6 +126,7 @@ module "ingress" {
     module.kavita.ingress,
     module.metrics.ingress,
     module.navidrome.ingress,
+    module.netbird.ingress,
     module.notify.ingress,
     module.opencloud.ingress,
     module.paperless.ingress,
@@ -172,6 +173,7 @@ module "backups" {
     module.kavita.backups,
     module.metrics.backups,
     module.navidrome.backups,
+    module.netbird.backups,
     module.notify.backups,
     module.opencloud.backups,
     module.paperless.backups,
@@ -389,6 +391,7 @@ module "metrics" {
     kavita       = module.kavita.probes
     metrics      = module.metrics.probes
     navidrome    = module.navidrome.probes
+    netbird      = module.netbird.probes
     notify       = module.notify.probes
     opencloud    = module.opencloud.probes
     paperless    = module.paperless.probes
@@ -422,6 +425,17 @@ module "navidrome" {
   media_source  = incus_storage_volume.media.name
   public_domain = var.public_domain
   depends_on    = [null_resource.post_server, module.linstor]
+}
+
+module "netbird" {
+  source          = "./netbird"
+  versions        = var.versions.netbird
+  addresses       = local.ovn_addresses.netbird
+  target          = var.cluster.node-3.target
+  snapshots       = local.daily_snapshot
+  public_domain   = var.public_domain
+  trusted_proxies = local.trusted_proxies
+  depends_on      = [null_resource.post_server, module.linstor]
 }
 
 module "notify" {

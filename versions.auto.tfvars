@@ -78,6 +78,12 @@ versions = {
     # renovate: datasource=github-releases depName=navidrome/navidrome
     navidrome = "0.65.0"
   }
+  netbird = {
+    # renovate: datasource=github-releases depName=netbirdio/netbird
+    server = "0.84.1"
+    # renovate: datasource=github-releases depName=netbirdio/dashboard
+    dashboard = "2.100.0"
+  }
   notify = {
     # renovate: datasource=github-releases depName=gotify/server
     gotify = "3.1.1"
