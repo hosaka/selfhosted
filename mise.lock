@@ -55,18 +55,22 @@ backend = "github:str4d/age-plugin-yubikey"
 specifiers = ["0.5.0"]
 
 [tools.age-plugin-yubikey."platforms.linux-x64"]
+checksum = "sha256:019b35a13fc81be56d73d0723db0a2082fbd04c936c2c6836381111f7f51b2c3"
 url = "https://github.com/str4d/age-plugin-yubikey/releases/download/v0.5.0/age-plugin-yubikey-v0.5.0-x86_64-linux.tar.gz"
 url_api = "https://api.github.com/repos/str4d/age-plugin-yubikey/releases/assets/183756217"
 
 [tools.age-plugin-yubikey."platforms.linux-x64-musl"]
+checksum = "sha256:019b35a13fc81be56d73d0723db0a2082fbd04c936c2c6836381111f7f51b2c3"
 url = "https://github.com/str4d/age-plugin-yubikey/releases/download/v0.5.0/age-plugin-yubikey-v0.5.0-x86_64-linux.tar.gz"
 url_api = "https://api.github.com/repos/str4d/age-plugin-yubikey/releases/assets/183756217"
 
 [tools.age-plugin-yubikey."platforms.macos-arm64"]
+checksum = "sha256:5080607cbbbd75953f9d50a54ce07da72c38d663783bfcc1843cab5be4be5400"
 url = "https://github.com/str4d/age-plugin-yubikey/releases/download/v0.5.0/age-plugin-yubikey-v0.5.0-arm64-darwin.tar.gz"
 url_api = "https://api.github.com/repos/str4d/age-plugin-yubikey/releases/assets/183756180"
 
 [tools.age-plugin-yubikey."platforms.windows-x64"]
+checksum = "sha256:a2f1478bc691328861e9e511dfc498ddedb1d0b4b2e93c002f14ce1db0cb5abf"
 url = "https://github.com/str4d/age-plugin-yubikey/releases/download/v0.5.0/age-plugin-yubikey-v0.5.0-x86_64-windows.zip"
 url_api = "https://api.github.com/repos/str4d/age-plugin-yubikey/releases/assets/183756347"
 
