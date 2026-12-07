@@ -12,6 +12,7 @@ locals {
     "jellyfin_admin",
     "jellyfin_user",
     "kavita_user",
+    "netbird_user",
     "opencloud_admin",
     "opencloud_family",
     "opencloud_user",

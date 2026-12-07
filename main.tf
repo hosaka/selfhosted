@@ -21,6 +21,11 @@ locals {
 
   # where proxied requests come from, Caddy is on the OVN network
   trusted_proxies = [var.ovn.subnet]
+
+  # cluster members that forward NetBird traffic to the LAN
+  routing_peers = [
+    var.cluster.node-3,
+  ]
 }
 
 # Replicated storage
@@ -112,6 +117,7 @@ module "ingress" {
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
+  routing_peers = [for node in local.routing_peers : node.ipv4_address]
   depends_on    = [null_resource.post_server, module.linstor]
 
   services = [
@@ -620,6 +626,17 @@ module "voidrepo" {
   storage_source = incus_storage_volume.voidrepo.name
   public_domain  = var.public_domain
   depends_on     = [null_resource.post_server, module.linstor]
+}
+
+module "vpn" {
+  source         = "./vpn"
+  secrets        = var.secrets.netbird
+  public_domain  = var.public_domain
+  management_url = module.netbird.url
+  routing_peers  = [for node in local.routing_peers : node.target]
+  caddy_address  = var.addresses.ingress.caddy.ipv4
+  gateway        = var.router.gateway
+  match_domains  = ["metrics.${var.public_domain}", "users.${var.public_domain}"]
 }
 
 module "wakapi" {

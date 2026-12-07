@@ -94,6 +94,8 @@ identity_providers:
         custom_claims:
           immich_role:
             attribute: immich_role
+      netbird:
+        id_token: ["email", "email_verified", "name", "preferred_username"]
       romm:
         id_token: ["email", "email_verified", "groups", "preferred_username"]
       wakapi:
@@ -131,6 +133,12 @@ identity_providers:
           - policy: two_factor
             subject:
               - group:kavita_user
+      netbird:
+        default_policy: deny
+        rules:
+          - policy: two_factor
+            subject:
+              - group:netbird_user
       opencloud:
         default_policy: deny
         rules:
@@ -376,6 +384,28 @@ identity_providers:
         access_token_signed_response_alg: none
         userinfo_signed_response_alg: none
         token_endpoint_auth_method: client_secret_post
+
+      - client_name: netbird
+        client_id: "${netbird_client_id}"
+        client_secret: "${netbird_client_secret_hash}"
+        claims_policy: netbird
+        public: false
+        authorization_policy: netbird
+        consent_mode: implicit
+        require_pkce: false
+        redirect_uris:
+          - "https://vpn.${public_domain}/oauth2/callback"
+        scopes:
+          - openid
+          - email
+          - profile
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+        token_endpoint_auth_method: client_secret_basic
 
       - client_name: romm
         client_id: "${romm_client_id}"

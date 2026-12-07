@@ -31,6 +31,7 @@ output "ingress" {
 				reverse_proxy ${var.addresses.authelia.ipv4}:${local.authelia_ports.api}
 			}
 			users.${var.public_domain} {
+				import local_only *
 				reverse_proxy ${var.addresses.lldap.ipv4}:${local.lldap_ports.webui}
 			}
     EOT

@@ -37,6 +37,12 @@ provider "lldap" {
   base_dn  = module.auth.lldap_base_dn
 }
 
+# Talks to NetBird API, with a service user token
+provider "netbird" {
+  management_url = "http://${module.netbird.api_address}"
+  token          = var.secrets.netbird.api_token
+}
+
 # LuCI JSON-RPC over plain HTTP
 provider "openwrt" {
   remote   = "http://${split("/", var.router.gateway)[0]}"

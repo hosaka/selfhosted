@@ -23,6 +23,12 @@ variable "snapshots" {
   default = {}
 }
 
+# LAN addresses NetBird traffic arrives from
+variable "routing_peers" {
+  type    = list(string)
+  default = []
+}
+
 variable "timezone" {
   type    = string
   default = "UTC"

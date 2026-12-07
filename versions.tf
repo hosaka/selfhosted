@@ -31,6 +31,11 @@ terraform {
       source  = "timofurrer/desec"
       version = "~>0.6.4"
     }
+
+    netbird = {
+      source  = "netbirdio/netbird"
+      version = "~>0.0.11"
+    }
   }
 }
 

@@ -84,6 +84,7 @@ locals {
       frp_https_port = local.caddy_ports.frp_https
       frpc_ip        = var.addresses.frpc.ipv4
       caddy_ip       = var.addresses.caddy.ipv4
+      routing_peers  = var.routing_peers
     })],
   ))
 

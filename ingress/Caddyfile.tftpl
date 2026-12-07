@@ -65,6 +65,15 @@
 	handle @local_only {
 		respond 404
 	}
+%{ if length(routing_peers) > 0 ~}
+	@via_netbird {
+		remote_ip ${join(" ", routing_peers)}
+		path {args[:]}
+	}
+	handle @via_netbird {
+		respond 404
+	}
+%{ endif ~}
 }
 
 # prometheus metrics, stays inside the cluster
