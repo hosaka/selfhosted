@@ -20,6 +20,7 @@ locals {
 
       auth = {
         issuer                     = "${local.netbird_url}/oauth2"
+        localAuthDisabled          = true
         signKeyRefreshEnabled      = true
         sessionCookieEncryptionKey = random_bytes.netbird_session_key.base64
         dashboardRedirectURIs = [
