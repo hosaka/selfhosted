@@ -17,7 +17,6 @@ output "backups" {
 output "ingress" {
   value = {
     name     = "metrics"
-    public   = ["metrics.${var.public_domain}"]
     vps_only = "${var.addresses.grafana.ipv4}:${local.grafana_ports.webui}"
     caddy    = <<-EOT
 			metrics.${var.public_domain} {

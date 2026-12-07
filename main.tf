@@ -636,7 +636,7 @@ module "vpn" {
   routing_peers  = [for node in local.routing_peers : node.target]
   caddy_address  = var.addresses.ingress.caddy.ipv4
   gateway        = var.router.gateway
-  match_domains  = ["metrics.${var.public_domain}", "users.${var.public_domain}"]
+  match_domains  = [var.public_domain]
 }
 
 module "wakapi" {
