@@ -58,6 +58,18 @@ scrape_configs:
     static_configs:
       - targets: ["${authelia_target}"]
 
+  # the VPN control plane, it exposes ~1300 series, mostly latency histograms,
+  # so only what the VPN Metrics dashboard uses is kept
+  - job_name: "netbird"
+    static_configs:
+      - targets: ["${netbird_target}"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "management_grpc_connected_streams_ratio|management_grpc_(login|sync)_request_counter_total|management_account_peer_status_update_counter_total|management_http_response_counter_code_total|signal_active_peers|relay_peers(_active)?|relay_transfer_(sent|received)_bytes_total"
+        action: keep
+      - regex: "otel_scope_.+"
+        action: labeldrop
+
   # immich's api and job worker. queue job and repository method names are part of the metric names,
   # these rules move them into labels so `rate()` and `sum by ()` work
   - job_name: "immich"

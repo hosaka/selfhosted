@@ -2,6 +2,7 @@ locals {
   netbird_ports = {
     server    = 80
     dashboard = 80
+    metrics   = 9090
   }
 
   netbird_url = "https://vpn.${var.public_domain}"
@@ -11,6 +12,7 @@ locals {
       listenAddress  = ":${local.netbird_ports.server}"
       exposedAddress = "${local.netbird_url}:443"
       authSecret     = random_password.netbird_auth_secret.result
+      metricsPort    = local.netbird_ports.metrics
 
       stuns = [{ uri = "stun:stun.cloudflare.com:3478" }]
 
@@ -95,6 +97,8 @@ resource "incus_instance" "netbird" {
   }
 
   config = {
+    "environment.NB_LOG_FORMAT" = "json"
+
     "oci.entrypoint" = "/bin/sh -c 'while [ ! -f /etc/netbird/config.yaml ]; do sleep 1; done; exec /go/bin/netbird-server --config /etc/netbird/config.yaml'"
   }
 }
@@ -159,6 +163,11 @@ output "url" {
 output "api_address" {
   description = "NetBird management API, only reachable inside the cluster"
   value       = "${var.addresses.netbird.ipv4}:${local.netbird_ports.server}"
+}
+
+output "metrics_address" {
+  description = "Prometheus metrics of management, signal and relay, only reachable inside the cluster"
+  value       = "${var.addresses.netbird.ipv4}:${local.netbird_ports.metrics}"
 }
 
 output "probes" {

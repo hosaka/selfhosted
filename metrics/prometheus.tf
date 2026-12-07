@@ -16,6 +16,7 @@ locals {
     smartctl_targets = local.smartctl_targets
     linstor_target   = var.linstor_address
     authelia_target  = var.authelia_address
+    netbird_target   = var.netbird_address
     immich_targets   = var.immich_addresses
     restic_targets   = var.restic_exporter_addresses
     peanut_target    = var.peanut_address

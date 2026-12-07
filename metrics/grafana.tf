@@ -158,6 +158,15 @@ resource "incus_instance" "grafana" {
   }
 
   file {
+    content            = file("${path.module}/dashboards/vpn-metrics.json")
+    uid                = 472
+    gid                = 0
+    target_path        = "/etc/grafana/provisioning/dashboards/vpn-metrics.json"
+    mode               = "0600"
+    create_directories = true
+  }
+
+  file {
     content            = file("${path.module}/dashboards/authelia.json")
     uid                = 472
     gid                = 0

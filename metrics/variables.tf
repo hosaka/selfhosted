@@ -77,6 +77,10 @@ variable "authelia_address" {
   type = string
 }
 
+variable "netbird_address" {
+  type = string
+}
+
 # Immich's api and job worker metrics, as <address>:<port> by worker.
 variable "immich_addresses" {
   type = map(string)

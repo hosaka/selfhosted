@@ -381,6 +381,7 @@ module "metrics" {
   caddy_address             = module.ingress.caddy_metrics_address
   frps_address              = module.ingress.frps_metrics_address
   authelia_address          = module.auth.authelia_metrics_address
+  netbird_address           = module.netbird.metrics_address
   immich_addresses          = module.immich.metrics_addresses
   restic_exporter_addresses = module.backups.restic_exporter_addresses
   peanut_address            = module.ups.peanut_address
