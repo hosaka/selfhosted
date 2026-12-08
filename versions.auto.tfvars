@@ -86,7 +86,7 @@ versions = {
   }
   notify = {
     # renovate: datasource=github-releases depName=gotify/server
-    gotify = "3.1.1"
+    gotify = "3.2.0"
   }
   opencloud = {
     # renovate: datasource=docker depName=opencloudeu/opencloud-rolling
