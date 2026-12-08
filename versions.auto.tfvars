@@ -17,7 +17,7 @@ versions = {
     # renovate: datasource=github-releases depName=authelia/authelia
     authelia = "4.39.28"
     # renovate: datasource=github-releases depName=lldap/lldap
-    lldap = "0.6.3"
+    lldap = "0.6.4"
     db    = "18-alpine"
     cache = "8-alpine"
   }
