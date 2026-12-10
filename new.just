@@ -39,9 +39,8 @@ service name='service': (onpath 'tofu') (onpath 'openssl') (onpath 'git')
 
     printf '%s = { hwaddr = "%s", ipv4 = "%s" }\n' {{ quote(name) }} "$hwaddr" "$ipv4"
 
-[arg('service', help='Service name, the prefix of its keys in secrets.auto.tfvars')]
-[doc('generate an OIDC client id, secret and digest for secrets.auto.tfvars')]
-oidc service='service': (onpath 'incus')
+[doc("generate an OIDC client id, secret and digest for a service's block in secrets.auto.tfvars")]
+oidc: (onpath 'incus')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -55,13 +54,12 @@ oidc service='service': (onpath 'incus')
       error "couldn't read the values from authelia's output"
     fi
 
-    printf '    %s_client_id = "%s"\n' {{ quote(service) }} "$id"
-    printf '    %s_client_secret_hash = "%s"\n' {{ quote(service) }} "$digest"
     printf '    oidc_client_id = "%s"\n' "$id"
     printf '    oidc_client_secret = "%s"\n' "$secret"
+    printf '    oidc_client_secret_hash = "%s"\n' "$digest"
 
 [doc('ask for the details of a new user and print their entry for secrets.auto.tfvars')]
-user:
+user: (onpath 'tofu') (onpath 'jq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -75,9 +73,9 @@ user:
       printf '"%s"' "$s"
     }
 
-    mapfile -t groups < <(sed -n '/app_groups = toset(\[/,/\])/s/^ *"\([^"]*\)",$/\1/p' users/groups.tf)
+    mapfile -t groups < <(tofu console -lock=false <<<'jsonencode(local.app_groups)' | jq -r 'fromjson | .[]')
     if [ ${#groups[@]} -eq 0 ]; then
-      error "no groups found in users/groups.tf"
+      error "no groups found in local.app_groups"
     fi
 
     domain=$(sed -n 's/^public_domain *= *"\(.*\)"$/\1/p' environment.auto.tfvars)
