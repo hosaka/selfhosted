@@ -109,7 +109,7 @@ versions = {
   }
   romm = {
     # renovate: datasource=github-releases depName=rommapp/romm
-    romm = "5.4.1"
+    romm = "5.5.2"
     db   = "18-alpine"
   }
   sabnzbd = {

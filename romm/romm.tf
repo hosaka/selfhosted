@@ -124,8 +124,10 @@ resource "incus_instance" "romm" {
   }
 
   config = {
-    "oci.uid" = "1000"
-    "oci.gid" = "1000"
+    "oci.uid"                    = "1000"
+    "oci.gid"                    = "1000"
+    "oci.entrypoint"             = "/init"
+    "environment.S6_STAGE2_HOOK" = "with-contenv /docker-entrypoint.sh"
 
     "environment.ROMM_BASE_URL"              = local.romm_url
     "environment.ROMM_AUTH_SECRET_KEY"       = sensitive(var.secrets.auth_secret_key)
