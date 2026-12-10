@@ -122,7 +122,7 @@ versions = {
   }
   servarr = {
     # renovate: datasource=docker depName=ghcr.io/hotio/lidarr extractVersion=^testing-(?<version>.+)$ versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    lidarr = "3.2.1.5196"
+    lidarr = "4.0.0.5292"
     # renovate: datasource=github-releases depName=Prowlarr/Prowlarr
     prowlarr = "3.1.0.5799"
     # renovate: datasource=github-releases depName=Radarr/Radarr
