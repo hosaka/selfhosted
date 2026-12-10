@@ -10,16 +10,17 @@ variable "trusted_proxies" {
 
 variable "secrets" {
   type = object({
-    auth_secret_key        = string
-    db_username            = optional(string, "postgres")
-    db_password            = string
-    oidc_client_id         = string
-    oidc_client_secret     = string
-    igdb_client_id         = string
-    igdb_client_secret     = string
-    steamgriddb_api_key    = string
-    screenscraper_user     = string
-    screenscraper_password = string
+    auth_secret_key         = string
+    db_username             = optional(string, "postgres")
+    db_password             = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
+    igdb_client_id          = string
+    igdb_client_secret      = string
+    steamgriddb_api_key     = string
+    screenscraper_user      = string
+    screenscraper_password  = string
   })
 }
 

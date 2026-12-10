@@ -1,3 +1,10 @@
+variable "secrets" {
+  type = object({
+    oidc_client_id          = string
+    oidc_client_secret_hash = string
+  })
+}
+
 variable "target" {
   type = string
 }

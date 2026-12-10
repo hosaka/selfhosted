@@ -349,3 +349,53 @@ output "metrics_addresses" {
     jobs = "${var.addresses.immich.ipv4}:${local.immich_ports.jobs_metrics}"
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["immich_admin", "immich_user"]
+
+    clients = {
+      immich = {
+        client_id            = var.secrets.oidc_client_id
+        client_secret        = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy        = "immich"
+        authorization_policy = "immich"
+        require_pkce         = true
+        redirect_uris = [
+          "https://immich.${var.public_domain}/auth/login",
+          "https://immich.${var.public_domain}/user-settings",
+          "app.immich:///oauth-callback",
+        ]
+        scopes                       = ["openid", "email", "profile", "immich"]
+        userinfo_signed_response_alg = "RS256"
+        token_endpoint_auth_method   = "client_secret_post"
+      }
+    }
+
+    claims_policies = {
+      immich = {
+        custom_claims = {
+          immich_role = { attribute = "immich_role" }
+        }
+      }
+    }
+
+    scopes = {
+      immich = { claims = ["immich_role"] }
+    }
+
+    authorization_policies = {
+      immich = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "one_factor"
+          subject = ["group:immich_admin", "group:immich_user"]
+        }]
+      }
+    }
+
+    user_attributes = {
+      immich_role = { expression = "\"immich_admin\" in groups ? \"admin\" : \"user\"" }
+    }
+  }
+}

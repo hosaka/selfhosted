@@ -240,3 +240,34 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["paperless_admin", "paperless_user"]
+
+    clients = {
+      paperless = {
+        client_id            = var.secrets.oidc_client_id
+        client_secret        = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy = "paperless"
+        require_pkce         = true
+        redirect_uris = [
+          # note the trailing slash at the end, this is a bug in paperless
+          "https://paperless.${var.public_domain}/accounts/oidc/authelia/login/callback/",
+        ]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    authorization_policies = {
+      paperless = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:paperless_admin", "group:paperless_user"]
+        }]
+      }
+    }
+  }
+}

@@ -135,3 +135,24 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["jellyfin_admin", "jellyfin_user"]
+
+    clients = {
+      jellyfin = {
+        client_id            = var.secrets.oidc_client_id
+        client_secret        = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy = "one_factor"
+        require_pkce         = true
+        redirect_uris = [
+          "https://jellyfin.${var.public_domain}/sso/OID/redirect/authelia",
+          "org.jellyfin.mobile://login-callback",
+        ]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_post"
+      }
+    }
+  }
+}

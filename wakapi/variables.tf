@@ -1,8 +1,9 @@
 variable "secrets" {
   type = object({
-    password_salt      = string
-    oidc_client_id     = string
-    oidc_client_secret = string
+    password_salt           = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
   })
 }
 

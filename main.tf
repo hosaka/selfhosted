@@ -26,6 +26,25 @@ locals {
   routing_peers = [
     var.cluster.node-3,
   ]
+
+  # auth OIDC clients, their policies and LDAP groups
+  auth_services = [
+    module.forgejo.auth,
+    module.immich.auth,
+    module.jellyfin.auth,
+    module.kavita.auth,
+    module.metrics.auth,
+    module.notify.auth,
+    module.opencloud.auth,
+    module.paperless.auth,
+    module.romm.auth,
+    module.silverbullet.auth,
+    module.vaultwarden.auth,
+    module.vpn.auth,
+    module.wakapi.auth,
+  ]
+
+  app_groups = sort(distinct(flatten([for s in local.auth_services : try(s.groups, [])])))
 }
 
 # Replicated storage
@@ -220,6 +239,7 @@ module "auth" {
   versions      = var.versions.auth
   addresses     = local.ovn_addresses.auth
   secrets       = var.secrets.auth
+  services      = local.auth_services
   target        = var.cluster.node-3.target
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
@@ -233,7 +253,8 @@ module "users" {
   source        = "./users"
   public_domain = var.public_domain
 
-  users = var.users
+  users  = var.users
+  groups = local.app_groups
 
   secrets = {
     authelia_password = var.secrets.auth.lldap_password
@@ -333,6 +354,7 @@ module "kavita" {
   source        = "./kavita"
   versions      = var.versions.kavita
   addresses     = local.ovn_addresses.kavita
+  secrets       = var.secrets.kavita
   target        = var.cluster.node-4.target
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool

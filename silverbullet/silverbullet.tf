@@ -143,3 +143,31 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["silverbullet_user"]
+
+    clients = {
+      silverbullet = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy       = "silverbullet"
+        require_pkce               = true
+        redirect_uris              = ["${local.silverbullet_url}/.auth/central/oidc/callback"]
+        scopes                     = ["openid", "email", "profile"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    authorization_policies = {
+      silverbullet = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:silverbullet_user"]
+        }]
+      }
+    }
+  }
+}

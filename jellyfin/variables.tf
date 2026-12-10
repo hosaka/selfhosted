@@ -1,8 +1,10 @@
 variable "secrets" {
   type = object({
+    oidc_client_id = string
     # unused for now, the SSO plugin keeps its own copy in /config
     # but let's hope that Jellyfin gets native OIDC support one day
-    oidc_client_secret = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
   })
 }
 

@@ -99,3 +99,36 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["wakapi_user"]
+
+    clients = {
+      wakapi = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy              = "wakapi"
+        authorization_policy       = "wakapi"
+        require_pkce               = false
+        redirect_uris              = ["https://waka.${var.public_domain}/oidc/authelia/callback"]
+        scopes                     = ["openid", "email", "profile"]
+        token_endpoint_auth_method = "client_secret_post"
+      }
+    }
+
+    claims_policies = {
+      wakapi = { id_token = ["email", "preferred_username"] }
+    }
+
+    authorization_policies = {
+      wakapi = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:wakapi_user"]
+        }]
+      }
+    }
+  }
+}

@@ -25,13 +25,14 @@ variable "smtp_secure" {
 
 variable "secrets" {
   type = object({
-    db_username        = optional(string, "postgres")
-    db_password        = string
-    smtp_host          = string
-    smtp_username      = string
-    smtp_password      = string
-    oidc_client_id     = string
-    oidc_client_secret = string
+    db_username             = optional(string, "postgres")
+    db_password             = string
+    smtp_host               = string
+    smtp_username           = string
+    smtp_password           = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
   })
 }
 

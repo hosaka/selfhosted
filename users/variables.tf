@@ -4,6 +4,11 @@ variable "secrets" {
   })
 }
 
+# The groups services use, gathered from their `auth` outputs in main.tf
+variable "groups" {
+  type = set(string)
+}
+
 variable "public_domain" {
   type = string
 }

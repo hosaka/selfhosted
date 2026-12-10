@@ -65,3 +65,36 @@ resource "null_resource" "routing_peer" {
     command = "incus query -X PUT --data '{\"config\": {\"enabled\": false}}' '/os/1.0/services/netbird?target=${self.triggers.target}'"
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["netbird_user"]
+
+    clients = {
+      netbird = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy              = "netbird"
+        authorization_policy       = "netbird"
+        require_pkce               = false
+        redirect_uris              = ["https://vpn.${var.public_domain}/oauth2/callback"]
+        scopes                     = ["openid", "email", "profile"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    claims_policies = {
+      netbird = { id_token = ["email", "email_verified", "name", "preferred_username"] }
+    }
+
+    authorization_policies = {
+      netbird = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:netbird_user"]
+        }]
+      }
+    }
+  }
+}

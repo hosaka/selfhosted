@@ -5,13 +5,14 @@ variable "db_name" {
 
 variable "secrets" {
   type = object({
-    secret_key         = string
-    admin_user         = optional(string, "admin")
-    admin_password     = string
-    db_username        = optional(string, "postgres")
-    db_password        = string
-    oidc_client_id     = string
-    oidc_client_secret = string
+    secret_key              = string
+    admin_user              = optional(string, "admin")
+    admin_password          = string
+    db_username             = optional(string, "postgres")
+    db_password             = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
   })
 }
 

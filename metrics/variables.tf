@@ -5,11 +5,12 @@ variable "port" {
 
 variable "secrets" {
   type = object({
-    oidc_client_id     = string
-    oidc_client_secret = string
-    frps_user          = string
-    frps_password      = string
-    gotify_token       = string # of the Grafana application
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
+    frps_user               = string
+    frps_password           = string
+    gotify_token            = string # of the Grafana application
   })
 }
 

@@ -15,14 +15,15 @@ variable "smtp_security" {
 
 variable "secrets" {
   type = object({
-    admin_token        = string
-    smtp_host          = string
-    smtp_password      = string
-    smtp_username      = string
-    oidc_client_id     = string
-    oidc_client_secret = string
-    yubico_client_id   = string
-    yubico_secret_key  = string
+    admin_token             = string
+    smtp_host               = string
+    smtp_password           = string
+    smtp_username           = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
+    yubico_client_id        = string
+    yubico_secret_key       = string
   })
 }
 

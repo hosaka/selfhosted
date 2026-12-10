@@ -101,3 +101,24 @@ output "gotify_address" {
   description = "Gotify's address, for services that send notifications"
   value       = "http://${var.addresses.gotify.ipv4}:${local.gotify_ports.webui}"
 }
+
+output "auth" {
+  value = {
+    groups = ["gotify_admin", "gotify_user"]
+
+    clients = {
+      gotify = {
+        client_id            = var.secrets.oidc_client_id
+        client_secret        = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy = "two_factor"
+        require_pkce         = true
+        redirect_uris = [
+          "https://gotify.${var.public_domain}/auth/oidc/callback",
+          "gotify://oidc/callback",
+        ]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+  }
+}

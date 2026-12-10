@@ -254,3 +254,36 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["romm_admin", "romm_user"]
+
+    clients = {
+      romm = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy              = "romm"
+        authorization_policy       = "romm"
+        require_pkce               = true
+        redirect_uris              = ["${local.romm_url}/api/oauth/openid"]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    claims_policies = {
+      romm = { id_token = ["email", "email_verified", "groups", "preferred_username"] }
+    }
+
+    authorization_policies = {
+      romm = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:romm_admin", "group:romm_user"]
+        }]
+      }
+    }
+  }
+}

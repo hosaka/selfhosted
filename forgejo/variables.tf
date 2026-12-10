@@ -20,16 +20,17 @@ variable "trusted_proxies" {
 
 variable "secrets" {
   type = object({
-    smtp_address       = string
-    db_username        = optional(string, "postgres")
-    db_password        = string
-    mailer_user        = string
-    mailer_password    = string
-    internal_token     = string
-    secret_key         = string
-    lfs_jwt_secret     = string
-    oidc_client_id     = string
-    oidc_client_secret = string
+    smtp_address            = string
+    db_username             = optional(string, "postgres")
+    db_password             = string
+    mailer_user             = string
+    mailer_password         = string
+    internal_token          = string
+    secret_key              = string
+    lfs_jwt_secret          = string
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
   })
 }
 

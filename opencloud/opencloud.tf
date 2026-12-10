@@ -5,7 +5,7 @@ locals {
 
   opencloud_url      = "https://cloud.${var.public_domain}"
   authelia_url       = "https://auth.${var.public_domain}"
-  oidc_client_scopes = "openid profile email groups opencloud offline_access"
+  oidc_client_scopes = ["openid", "profile", "email", "groups", "opencloud", "offline_access"]
 
   opencloud_data_path        = "/var/lib/opencloud"
   opencloud_files_path       = "/data"
@@ -142,13 +142,13 @@ resource "incus_instance" "opencloud" {
     # roles only come from the groups claim, see proxy.yaml
     "environment.GRAPH_ASSIGN_DEFAULT_USER_ROLE"       = "false"
     "environment.WEBFINGER_WEB_OIDC_CLIENT_ID"         = var.secrets.oidc_client_id
-    "environment.WEBFINGER_WEB_OIDC_CLIENT_SCOPES"     = local.oidc_client_scopes
+    "environment.WEBFINGER_WEB_OIDC_CLIENT_SCOPES"     = join(" ", local.oidc_client_scopes)
     "environment.WEBFINGER_ANDROID_OIDC_CLIENT_ID"     = var.secrets.oidc_apps_client_id
-    "environment.WEBFINGER_ANDROID_OIDC_CLIENT_SCOPES" = local.oidc_client_scopes
+    "environment.WEBFINGER_ANDROID_OIDC_CLIENT_SCOPES" = join(" ", local.oidc_client_scopes)
     "environment.WEBFINGER_IOS_OIDC_CLIENT_ID"         = var.secrets.oidc_apps_client_id
-    "environment.WEBFINGER_IOS_OIDC_CLIENT_SCOPES"     = local.oidc_client_scopes
+    "environment.WEBFINGER_IOS_OIDC_CLIENT_SCOPES"     = join(" ", local.oidc_client_scopes)
     "environment.WEBFINGER_DESKTOP_OIDC_CLIENT_ID"     = var.secrets.oidc_apps_client_id
-    "environment.WEBFINGER_DESKTOP_OIDC_CLIENT_SCOPES" = local.oidc_client_scopes
+    "environment.WEBFINGER_DESKTOP_OIDC_CLIENT_SCOPES" = join(" ", local.oidc_client_scopes)
 
     "environment.NOTIFICATIONS_SMTP_HOST"       = var.secrets.smtp_host
     "environment.NOTIFICATIONS_SMTP_PORT"       = var.smtp_port
@@ -197,5 +197,86 @@ output "ingress" {
 				reverse_proxy ${var.addresses.opencloud.ipv4}:${local.opencloud_ports.webui}
 			}
     EOT
+  }
+}
+
+locals {
+  opencloud_oidc_client = {
+    claims_policy           = "opencloud"
+    public                  = true
+    authorization_policy    = "opencloud"
+    audience                = [local.opencloud_url]
+    requested_audience_mode = "implicit"
+    # implicit consent is discouraged for public clients, remember it instead
+    pre_configured_consent_duration  = "1y"
+    require_pkce                     = true
+    scopes                           = local.oidc_client_scopes
+    grant_types                      = ["authorization_code", "refresh_token"]
+    access_token_signed_response_alg = "RS256"
+    token_endpoint_auth_method       = "none"
+  }
+}
+
+output "auth" {
+  value = {
+    groups = ["opencloud_admin", "opencloud_family", "opencloud_user"]
+
+    clients = {
+      opencloud = merge(local.opencloud_oidc_client, {
+        client_id = var.secrets.oidc_client_id
+        redirect_uris = [
+          "${local.opencloud_url}/",
+          "${local.opencloud_url}/oidc-callback.html",
+          "${local.opencloud_url}/oidc-silent-redirect.html",
+        ]
+      })
+
+      opencloud-apps = merge(local.opencloud_oidc_client, {
+        client_id = var.secrets.oidc_apps_client_id
+        lifespan  = "opencloud_apps"
+        redirect_uris = [
+          "oc://android.opencloud.eu",
+          "oc://ios.opencloud.eu",
+          "oc.ios://ios.opencloud.eu",
+          "app.raiun.cloud://oauth",
+          "http://127.0.0.1",
+          "http://localhost",
+        ]
+      })
+    }
+
+    claims_policies = {
+      opencloud = {
+        custom_claims = {
+          opencloud_groups = {}
+        }
+      }
+    }
+
+    scopes = {
+      opencloud = { claims = ["opencloud_groups"] }
+    }
+
+    authorization_policies = {
+      opencloud = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:opencloud_admin", "group:opencloud_user"]
+        }]
+      }
+    }
+
+    user_attributes = {
+      # opencloud creates a group for every group it's sent
+      opencloud_groups = { expression = "groups.filter(group, group.startsWith(\"opencloud_\"))" }
+    }
+
+    # the opencloud web ui exchanges and refreshes its tokens from the browser
+    cors_origins = [local.opencloud_url]
+
+    lifespans = {
+      opencloud_apps = { refresh_token = "30d" }
+    }
   }
 }

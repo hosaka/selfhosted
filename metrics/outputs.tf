@@ -35,3 +35,26 @@ output "prometheus_address" {
   description = "Prometheus API on the mesh network, only reachable inside the cluster."
   value       = "${var.addresses.prometheus.ipv4}:${local.prometheus_ports.api}"
 }
+
+output "auth" {
+  value = {
+    groups = ["grafana_admin", "grafana_user"]
+
+    clients = {
+      grafana = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy              = "grafana"
+        authorization_policy       = "two_factor"
+        require_pkce               = true
+        redirect_uris              = ["https://metrics.${var.public_domain}/login/generic_oauth"]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    claims_policies = {
+      grafana = { id_token = ["email", "name", "groups", "preferred_username"] }
+    }
+  }
+}

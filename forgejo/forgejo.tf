@@ -314,3 +314,21 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["forgejo_admin", "forgejo_user"]
+
+    clients = {
+      forgejo = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy       = "two_factor"
+        require_pkce               = true
+        redirect_uris              = ["https://code.${var.public_domain}/user/oauth2/Authelia/callback"]
+        scopes                     = ["openid", "email", "profile", "groups"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+  }
+}

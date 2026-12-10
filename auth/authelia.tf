@@ -6,7 +6,7 @@ locals {
     valkey  = 6379
   }
 
-  authelia_config = templatefile("${path.module}/authelia.yml.tftpl", {
+  authelia_globals = {
     public_domain = var.public_domain
 
     db_address             = var.addresses.authelia_database.ipv4
@@ -28,35 +28,60 @@ locals {
     valkey_port            = local.authelia_ports.valkey
     storage_encryption_key = sensitive(var.secrets.storage_encryption_key)
     metrics_port           = local.authelia_ports.metrics
+  }
 
-    # clients
-    forgejo_client_id               = var.secrets.forgejo_client_id
-    forgejo_client_secret_hash      = var.secrets.forgejo_client_secret_hash
-    gotify_client_id                = var.secrets.gotify_client_id
-    gotify_client_secret_hash       = var.secrets.gotify_client_secret_hash
-    grafana_client_id               = var.secrets.grafana_client_id
-    grafana_client_secret_hash      = var.secrets.grafana_client_secret_hash
-    immich_client_id                = var.secrets.immich_client_id
-    immich_client_secret_hash       = var.secrets.immich_client_secret_hash
-    jellyfin_client_id              = var.secrets.jellyfin_client_id
-    jellyfin_client_secret_hash     = var.secrets.jellyfin_client_secret_hash
-    kavita_client_id                = var.secrets.kavita_client_id
-    kavita_client_secret_hash       = var.secrets.kavita_client_secret_hash
-    netbird_client_id               = var.secrets.netbird_client_id
-    netbird_client_secret_hash      = var.secrets.netbird_client_secret_hash
-    opencloud_client_id             = var.secrets.opencloud_client_id
-    opencloud_apps_client_id        = var.secrets.opencloud_apps_client_id
-    paperless_client_id             = var.secrets.paperless_client_id
-    paperless_client_secret_hash    = var.secrets.paperless_client_secret_hash
-    romm_client_id                  = var.secrets.romm_client_id
-    romm_client_secret_hash         = var.secrets.romm_client_secret_hash
-    silverbullet_client_id          = var.secrets.silverbullet_client_id
-    silverbullet_client_secret_hash = var.secrets.silverbullet_client_secret_hash
-    vaultwarden_client_id           = var.secrets.vaultwarden_client_id
-    vaultwarden_client_secret_hash  = var.secrets.vaultwarden_client_secret_hash
-    wakapi_client_id                = var.secrets.wakapi_client_id
-    wakapi_client_secret_hash       = var.secrets.wakapi_client_secret_hash
-  })
+  oidc_names = {
+    for section in ["clients", "claims_policies", "scopes", "authorization_policies", "user_attributes", "lifespans"] :
+    section => flatten([for s in var.services : keys(try(s[section], {}))])
+  }
+  duplicate_oidc_names = distinct(flatten([
+    for section, names in local.oidc_names : [for i, name in names : "${section}.${name}" if index(names, name) != i]
+  ]))
+
+  oidc_client_missing_fields = merge([
+    for s in var.services : {
+      for name, client in try(s.clients, {}) : name => [
+        for field in concat(
+          ["client_id", "authorization_policy", "token_endpoint_auth_method", "require_pkce", "redirect_uris", "scopes"],
+          try(client.public, false) ? [] : ["client_secret"],
+        ) : field if !can(client[field])
+      ]
+    }
+  ]...)
+  incomplete_oidc_clients = [
+    for name, fields in local.oidc_client_missing_fields : "${name} needs ${join(", ", fields)}" if length(fields) > 0
+  ]
+
+  oidc_clients = merge([for s in var.services : try(s.clients, {})]...)
+
+  oidc = {
+    claims_policies        = merge([for s in var.services : try(s.claims_policies, {})]...)
+    scopes                 = merge([for s in var.services : try(s.scopes, {})]...)
+    authorization_policies = merge([for s in var.services : try(s.authorization_policies, {})]...)
+    lifespans              = { custom = merge([for s in var.services : try(s.lifespans, {})]...) }
+
+    clients = [
+      for name, client in local.oidc_clients : merge(
+        {
+          client_name                      = name
+          public                           = false
+          response_types                   = ["code"]
+          grant_types                      = ["authorization_code"]
+          access_token_signed_response_alg = "none"
+          userinfo_signed_response_alg     = "none"
+        },
+        { for k, v in { consent_mode = "implicit" } : k => v if !try(client.public, false) },
+        { for k, v in { pkce_challenge_method = "S256" } : k => v if try(client.require_pkce, false) },
+        client,
+      )
+    ]
+  }
+
+  authelia_config = sensitive(templatefile("${path.module}/authelia.yml.tftpl", merge(local.authelia_globals, {
+    oidc            = local.oidc
+    user_attributes = merge([for s in var.services : try(s.user_attributes, {})]...)
+    cors_origins    = flatten([for s in var.services : try(s.cors_origins, [])])
+  })))
 }
 
 resource "incus_instance" "authelia" {
@@ -86,6 +111,17 @@ resource "incus_instance" "authelia" {
 
   config = {
     "oci.entrypoint" = "/bin/sh -c 'while [ ! -f /config/configuration.yml ]; do sleep 1; done; exec /app/entrypoint.sh'"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = length(local.duplicate_oidc_names) == 0
+      error_message = "more than one service defines ${join(", ", local.duplicate_oidc_names)}"
+    }
+    precondition {
+      condition     = length(local.incomplete_oidc_clients) == 0
+      error_message = "incomplete OIDC clients: ${join("; ", local.incomplete_oidc_clients)}"
+    }
   }
 
   depends_on = [incus_instance.authelia_database, incus_instance.authelia_valkey, incus_instance.lldap]

@@ -114,3 +114,50 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["vaultwarden_admin", "vaultwarden_user"]
+
+    clients = {
+      vaultwarden = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        claims_policy              = "vaultwarden"
+        authorization_policy       = "vaultwarden"
+        require_pkce               = true
+        redirect_uris              = ["https://vaultwarden.${var.public_domain}/identity/connect/oidc-signin"]
+        scopes                     = ["openid", "email", "profile", "offline_access", "vaultwarden"]
+        grant_types                = ["authorization_code", "refresh_token"]
+        token_endpoint_auth_method = "client_secret_basic"
+      }
+    }
+
+    claims_policies = {
+      vaultwarden = {
+        id_token = ["vaultwarden_role"]
+        custom_claims = {
+          vaultwarden_role = {}
+        }
+      }
+    }
+
+    scopes = {
+      vaultwarden = { claims = ["vaultwarden_role"] }
+    }
+
+    authorization_policies = {
+      vaultwarden = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "one_factor"
+          subject = ["group:vaultwarden_admin", "group:vaultwarden_user"]
+        }]
+      }
+    }
+
+    user_attributes = {
+      vaultwarden_role = { expression = "\"vaultwarden_admin\" in groups ? [\"admin\"] : \"vaultwarden_user\" in groups ? [\"user\"] : [\"\"]" }
+    }
+  }
+}

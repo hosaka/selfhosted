@@ -84,3 +84,31 @@ output "ingress" {
     EOT
   }
 }
+
+output "auth" {
+  value = {
+    groups = ["kavita_user"]
+
+    clients = {
+      kavita = {
+        client_id                  = var.secrets.oidc_client_id
+        client_secret              = sensitive(var.secrets.oidc_client_secret_hash)
+        authorization_policy       = "kavita"
+        require_pkce               = false
+        redirect_uris              = ["https://kavita.${var.public_domain}/signin-oidc"]
+        scopes                     = ["openid", "email", "profile", "groups", "offline_access"]
+        token_endpoint_auth_method = "client_secret_post"
+      }
+    }
+
+    authorization_policies = {
+      kavita = {
+        default_policy = "deny"
+        rules = [{
+          policy  = "two_factor"
+          subject = ["group:kavita_user"]
+        }]
+      }
+    }
+  }
+}
