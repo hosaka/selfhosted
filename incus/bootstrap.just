@@ -180,7 +180,7 @@ linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
     tofu apply -auto-approve -target=module.linstor.null_resource.post_linstor_controller
 
     for node in "${NODES[@]}"; do
-      incus exec --project=internal linstor-controller -- \
+      incus exec linstor-controller -- \
         linstor storage-pool create zfsthin "$node" nvme nvme/linstor || true
     done
 

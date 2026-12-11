@@ -5,7 +5,7 @@ import '../common.just'
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 just := just_executable() + ' --justfile ' + quote(justfile())
-ctl := 'incus exec --project internal linstor-controller --'
+ctl := 'incus exec linstor-controller --'
 linstor := ctl + ' linstor -m --output-version v1'
 images := 'https://images.linuxcontainers.org/os'
 # no releases, but every build is tagged
@@ -17,6 +17,7 @@ linbit := 'https://packages.linbit.com/public/dists/proxmox-9/drbd-9/binary-amd6
 status: _members && _controller _release
     -@{{ just }} os::synced
     -@{{ just }} os::drift
+    -@{{ just }} os::_stopped
 
 [doc('list recipes')]
 @help:
@@ -95,6 +96,95 @@ update: (onpath 'incus')
     done
     success "every member runs IncusOS $target and LINSTOR $staged, the storm has passed and the skies are clear"
 
+[doc('stop the apps and power off every member, for maintenance')]
+shutdown: (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ just }} os::_cluster-online || error "every member has to be online"
+    {{ just }} os::synced || exit 1
+    mapfile -t members < <(incus cluster list -f csv -c n,u)
+    for m in "${members[@]%%,*}"; do
+      {{ just }} os::_linstor-matches "$m"
+      read -r current next < <(incus query "/os/1.0?target=$m" \
+        | jq -r '[.environment.os_version, .environment.os_version_next // ""] | @tsv')
+      if [ -n "$next" ] && [ "$next" != "$current" ]; then
+        warning "$m boots IncusOS $next at power-on, it runs $current"
+      fi
+    done
+    {{ just }} os::drift || true
+
+    apps=$({{ just }} os::_apps RUNNING)
+    stopped=$({{ just }} os::_apps STOPPED | cut -f1)
+    if [ -n "$stopped" ]; then
+      warning "already stopped, just os start starts them too: ${stopped//$'\n'/ }"
+    fi
+    self=$(incus query /1.0 | jq -r .environment.server_name)
+    mapfile -t others < <(printf '%s\n' "${members[@]%%,*}" | grep -vxF "$self")
+    header "stop $(awk NF <<<"$apps" | wc -l) instances, then power off ${others[*]}, $self last"
+    yono 'go ahead?' || exit 1
+
+    trap '[ $? -eq 0 ] || warning "the apps stay stopped, bring them back with: just os start"' EXIT
+    {{ just }} os::_undrift
+    # a clean stop first, forced once the instance's own shutdown timeout runs out, like a host shutdown
+    mapfile -t priorities < <(awk -F'\t' 'NF { print $2 }' <<<"$apps" | sort -nru)
+    for priority in "${priorities[@]}"; do
+      mapfile -t group < <(awk -F'\t' -v p="$priority" '$2 == p { print $1, $4 }' <<<"$apps")
+      info "stopping ${#group[@]} instances with stop priority $priority"
+      printf '%s\n' "${group[@]}" \
+        | xargs -P 16 -L 1 sh -c "incus stop --timeout \"\$1\" \"\$0\" 2>/dev/null || incus stop --force \"\$0\"" \
+        || true
+    done
+    running=$({{ just }} os::_apps RUNNING | cut -f1)
+    if [ -n "$running" ]; then
+      error "still running: ${running//$'\n'/ }"
+    fi
+    {{ just }} os::_wait 'LINSTOR to be in sync' synced
+    {{ just }} os::_wait 'LINSTOR to release every volume' _idle
+
+    for m in "${others[@]}"; do
+      info "powering off $m"
+      incus query -X POST --data '{}' "/os/1.0/system/:poweroff?target=$m" >/dev/null
+    done
+    # without a target, so the request doesn't need the cluster database the other members are leaving
+    info "powering off $self"
+    incus query -X POST --data '{}' /os/1.0/system/:poweroff >/dev/null
+    # one wait for all of them, so the log shows when each one goes off
+    hosts=()
+    for member in "${members[@]}"; do
+      host=${member#*,https://}
+      hosts+=("${member%%,*}=${host%:*}")
+    done
+    {{ just }} os::_wait 'every member to power off' _unreachable "${hosts[@]}"
+    trap - EXIT
+    success "every member is off and the anvil is cool"
+    success "power the nodes on and run: just os start"
+
+[doc('start the apps once every member is back on')]
+start: (onpath 'incus')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    {{ just }} os::_wait 'every member to be online' _cluster-online
+    mapfile -t members < <(incus cluster list -f csv -c n)
+    for m in "${members[@]}"; do
+      {{ just }} os::_wait "$m LINSTOR satellite" _satellite "$m"
+    done
+    infra=$({{ just }} os::_infra)
+    mapfile -t services < <(awk 'NF { print "default/" $0 }' <<<"$infra")
+    {{ just }} os::_wait 'the cluster services' _running "${services[@]}"
+    {{ just }} os::_wait 'LINSTOR to be in sync' synced
+
+    stopped=$({{ just }} os::_apps STOPPED)
+    # datastores first, apps connect to them as they start
+    mapfile -t priorities < <(awk -F'\t' 'NF { print $3 }' <<<"$stopped" | sort -nru)
+    for priority in "${priorities[@]}"; do
+      mapfile -t group < <(awk -F'\t' -v p="$priority" '$3 == p { print $1 }' <<<"$stopped")
+      {{ just }} os::_wait "${#group[@]} instances with autostart priority $priority to start" \
+        _started "${group[@]/#/default/}"
+    done
+    success "every instance is running, strike while the iron is hot"
+
 [arg('member', help='Cluster member, e.g. node-2')]
 [confirm('Reboot it?')]
 [doc('reboot one member and wait until it is back in sync')]
@@ -109,10 +199,10 @@ reboot member: (onpath 'incus') (onpath 'jq') (_wait 'LINSTOR to be in sync' 'sy
     {{ just }} os::_wait '{{ member }} to go down' _down {{ member }}
     {{ just }} os::_wait '{{ member }} to boot' _up {{ member }}
     {{ just }} os::_wait '{{ member }} to rejoin the cluster' _online {{ member }}
-    {{ just }} os::_wait "{{ member }}'s LINSTOR satellite" _satellite {{ member }}
+    {{ just }} os::_wait "{{ member }} LINSTOR satellite" _satellite {{ member }}
     {{ just }} os::_wait 'LINSTOR to sync' synced
     # shellcheck disable=SC2086
-    {{ just }} os::_wait "{{ member }}'s instances" _running $instances
+    {{ just }} os::_wait "{{ member }} instances" _running $instances
 
 [arg('version', help='LINSTOR version, e.g. 1.35.4')]
 [confirm('Upgrade the LINSTOR controller? The satellites show VERSION_MISMATCH until their member reboots.')]
@@ -131,7 +221,7 @@ upgrade-controller version: (onpath 'incus') (onpath 'jq') (_wait 'LINSTOR to be
     info "snapshotting the controller as linstor-$from and installing linstor-controller $pkg"
     {{ ctl }} systemctl stop linstor-controller
     trap '{{ ctl }} systemctl start linstor-controller' EXIT
-    incus snapshot create --project internal linstor-controller "linstor-$from" --reuse --expiry 30d
+    incus snapshot create linstor-controller "linstor-$from" --reuse --expiry 30d
     {{ ctl }} env DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --allow-change-held-packages \
       "linstor-controller=$pkg" "linstor-common=$pkg"
     {{ ctl }} apt-mark hold linstor-controller linstor-common
@@ -210,7 +300,7 @@ _controller: (onpath 'incus') (onpath 'curl') (onpath 'gunzip')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
-    held=$({{ ctl }} apt-mark showhold | grep -qx linstor-controller && echo held || echo 'not held')
+    held=$(grep -qx linstor-controller <<<"$({{ ctl }} apt-mark showhold)" && echo held || echo 'not held')
     newest=$(curl -fsS {{ linbit }} | gunzip |
       awk '/^Package: / { p = $2 } /^Version: / && p == "linstor-controller" { print $2 }' | sort -V | tail -1)
     info "LINSTOR controller $({{ just }} os::_controller-version) ($held), newest in LINBIT's repository ${newest%-*}"
@@ -354,7 +444,10 @@ _drifted: (onpath 'incus') (onpath 'jq')
 
     # any running container sees its member's block devices in /sys, file pull needs no shell in it
     instances=$(incus list --all-projects -f csv -c e,n,L,s,t)
+    holders=$({{ linstor }} resource list | jq -r '.[0][].node_name' | sort -u)
     sizes=$(for m in $(incus cluster list -f csv -c n); do
+      # diskless resources go away with the last instance using them, so a member without any has no DRBD device
+      grep -qxF "$m" <<<"$holders" || continue
       if ! read -r project probe < <(awk -F, -v m="$m" \
         '$3 == m && $4 == "RUNNING" && $5 ~ /^CONTAINER/ { print $1, $2; exit }' <<<"$instances"); then
         error "no running container on $m to read its DRBD devices through"
@@ -404,6 +497,35 @@ _unstick: (onpath 'incus') (onpath 'jq')
       {{ ctl }} linstor resource activate "$node" "$rd" </dev/null >/dev/null
     done <<<"$behind"
 
+# the cluster's own services, the instances with the infra profile
+[no-exit-message]
+@_infra: (onpath 'incus') (onpath 'jq')
+    incus query /1.0/profiles/infra | jq -r '.used_by // [] | .[] | ltrimstr("/1.0/instances/") | sub("\\?.*"; "")'
+
+# name, stop priority, autostart priority and clean stop timeout of every other instance in that status
+[no-exit-message]
+_apps status: (onpath 'incus')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    infra=$({{ just }} os::_infra)
+    incus list --project default -f csv \
+      -c n,s,config:boot.stop.priority,config:boot.autostart.priority,config:boot.host_shutdown_timeout \
+      | awk -F, -v status='{{ status }}' -v infra="$infra" '
+        BEGIN { split(infra, names, "\n"); for (i in names) skip[names[i]] = 1 }
+        $2 == status && !($1 in skip) { printf "%s\t%d\t%d\t%d\n", $1, $3, $4, ($5 == "" ? 30 : $5) }'
+
+[no-exit-message]
+_idle: (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    used=$({{ linstor }} resource list 2>/dev/null \
+      | jq -r '.[0][] | select(.state.in_use) | "\(.node_name) \(.name) is in use"') \
+      || { echo "the LINSTOR controller doesn't answer"; exit 1; }
+    if [ -n "$used" ]; then
+      echo "$used"
+      exit 1
+    fi
+
 # run a check every 10 seconds until it passes, printing why it doesn't whenever that changes,
 # a check exiting 2 means waiting won't help, LINSTOR unchanged for 5 minutes gets its stuck replicas
 # re-attached once
@@ -449,10 +571,61 @@ _wait what check *args:
       || { echo "{{ member }} isn't back in the cluster"; exit 1; }
 
 [no-exit-message]
+_stopped:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    stopped=$({{ just }} os::_apps STOPPED | cut -f1)
+    if [ -n "$stopped" ]; then
+      warning "$(wc -l <<<"$stopped") instances are stopped, start them with: just os start"
+      exit 1
+    fi
+    success "every instance is running"
+
+[no-exit-message]
+_cluster-online: (onpath 'incus')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! members=$(timeout 30 incus cluster list -f csv -c n,s 2>/dev/null); then
+      echo "the cluster doesn't answer"
+      exit 1
+    fi
+    offline=$(awk -F, '$2 != "ONLINE" { print $1 " is " $2 }' <<<"$members")
+    if [ -n "$offline" ]; then
+      echo "$offline"
+      exit 1
+    fi
+
+[no-exit-message]
+[positional-arguments]
+_unreachable *members: (onpath 'ping')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    up=$(for m in "$@"; do ping -c 1 -W 2 "${m#*=}" >/dev/null 2>&1 && echo "${m%%=*}"; done || true)
+    if [ -n "$up" ]; then
+      echo "still answering: ${up//$'\n'/ }"
+      exit 1
+    fi
+
+[no-exit-message]
 @_satellite member: (onpath 'incus') (onpath 'jq')
     status=$({{ linstor }} node list 2>/dev/null \
       | jq -r '.[0][] | select(.name == "{{ member }}") | .connection_status' || true); \
     [ "$status" = ONLINE ] || { echo "{{ member }}'s satellite is ${status:-unknown}"; exit 1; }
+
+# starts the ones still stopped on every try, a start fails while their storage pool or network isn't ready yet
+[no-exit-message]
+[positional-arguments]
+_started *instances: (onpath 'incus')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    list=$(incus list --all-projects -f csv -c e,n,s)
+    for i in "$@"; do
+      if grep -qxF "${i%%/*},${i#*/},STOPPED" <<<"$list"; then echo "${i%%/*} ${i#*/}"; fi
+    done \
+      | xargs -r -P 16 -L 1 sh -c "incus start --project \"\$0\" \"\$1\" 2>&1 | sed -n \"1s|^|\$1: |p\"" \
+      | sort || true
+    {{ just }} os::_running "$@"
 
 [no-exit-message]
 [positional-arguments]

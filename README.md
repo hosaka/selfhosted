@@ -100,7 +100,7 @@ This will do a few things: enable the `linstor` service, prompt you for disks th
 
 It is a good idea to check the IP address of the `linstor-controller` instance and add it to a list of static leases in the router because the nodes in the cluster will attempt to reach it at that address:
 ```bash
-incus info --project internal linstor-controller
+incus info linstor-controller
 ```
 
 ### Network
@@ -209,10 +209,29 @@ Before each reboot the script waits until every Linstor replica is in sync and c
 
    `just os update` keeps waiting for the controller to run the new Linstor version. No member has rebooted at this point, so stop the update and restore the controller's old package and database from the snapshot taken before the upgrade:
    ```bash
-   incus snapshot restore --project internal linstor-controller linstor-<old version>
+   incus snapshot restore linstor-controller linstor-<old version>
    ```
 
    The satellites still run the old version and reconnect, `just os synced` confirms it. Don't update until a fixed Linstor release is out, then `just os stage` and `just os update` as usual. Once a member has rebooted onto the new satellite version, restoring the snapshot no longer helps.
+
+## Power Off/On
+
+Powering the members off one by one leaves Linstor out of sync because the apps keep writing until the last replica is gone. Instead, the shutdown stops every app while all the members are still up, waits until every Linstor replica is in sync and no volume is in use and only then powers off all the members. After power-on only the cluster infra services start by themselves (Linstor, OVN, NUT), the apps themselves need to be started with `just os start`. See [incus/os.just](incus/os.just) for details.
+
+Stop the apps and power off every member:
+```bash
+just os shutdown
+```
+
+Once the maintenance is done, power every machine back on in any order, then start the apps:
+```bash
+just os start
+```
+
+It waits until every member is online, the Linstor satellites are connected, the cluster's own services run and every replica is in sync, so a long wait usually means a member didn't come back. When the UPS powers the cluster off, the apps aren't stopped first, so they start by themselves once the power is back and `just os start` only starts whatever autostart left behind.
+
+### Failures and Recovery
+If the shutdown itself stops half-way after the apps are stopped, running `just os start` will bring them back up.
 
 ## Backups
 
