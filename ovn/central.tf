@@ -25,22 +25,20 @@ locals {
 resource "incus_storage_volume" "ovn_central" {
   for_each = var.central
 
-  name    = "${local.central_names[each.key]}-data"
-  pool    = "local"
-  project = "internal"
-  target  = each.key
+  name   = "${local.central_names[each.key]}-data"
+  pool   = "local"
+  target = each.key
 }
 
 # OVN central database members
 resource "incus_instance" "ovn_central" {
   for_each = var.central
 
-  name    = local.central_names[each.key]
-  type    = "container"
-  project = "internal"
+  name = local.central_names[each.key]
+  type = "container"
 
   target   = each.key
-  profiles = ["default"]
+  profiles = ["infra"]
   image    = "images:debian/trixie/cloud"
 
   # directly on the LAN, the OVN network can't depend on itself

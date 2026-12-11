@@ -24,9 +24,9 @@ resource "incus_instance" "linstor_controller" {
   name = "linstor-controller"
   type = "container"
 
-  target  = var.target
-  image   = "images:debian/trixie/cloud"
-  project = "internal"
+  target   = var.target
+  profiles = ["infra"]
+  image    = "images:debian/trixie/cloud"
 
   config = {
     # start before and stop after everything else on the node, instances need it to attach and detach their volumes

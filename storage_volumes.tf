@@ -21,7 +21,6 @@ resource "incus_storage_volume" "backups" {
 
   depends_on = [
     null_resource.post_storage_pools,
-    null_resource.post_projects,
   ]
 }
 
@@ -40,7 +39,6 @@ resource "incus_storage_volume" "images" {
 
   depends_on = [
     null_resource.post_storage_pools,
-    null_resource.post_projects,
   ]
 }
 
@@ -59,7 +57,6 @@ resource "incus_storage_volume" "logs" {
 
   depends_on = [
     null_resource.post_storage_pools,
-    null_resource.post_projects,
   ]
 }
 

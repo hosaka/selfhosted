@@ -31,19 +31,13 @@ resource "incus_profile" "default" {
 
   depends_on = [
     null_resource.post_storage_pools,
-    null_resource.post_projects,
     null_resource.post_networks,
   ]
 }
 
-resource "incus_profile" "internal_default" {
-  name        = "default"
-  description = "Default cluster internal profile"
-
-  project = "internal"
-
-  config = {
-  }
+resource "incus_profile" "infra" {
+  name        = "infra"
+  description = "Cluster infrastructure, outside the OVN network"
 
   device {
     name = "root"
@@ -56,8 +50,6 @@ resource "incus_profile" "internal_default" {
 
   depends_on = [
     null_resource.post_storage_pools,
-    null_resource.post_projects,
-    null_resource.post_networks,
   ]
 }
 
@@ -72,10 +64,6 @@ resource "incus_profile" "oci" {
     "oci.dns.search"   = "incus"
     "boot.autorestart" = true
   }
-
-  depends_on = [
-    null_resource.post_projects,
-  ]
 }
 
 # Databases, caches and directories that apps connect to on startup.
@@ -88,10 +76,6 @@ resource "incus_profile" "datastore" {
     "boot.autostart.priority" = 50
     "boot.stop.priority"      = -50
   }
-
-  depends_on = [
-    null_resource.post_projects,
-  ]
 }
 
 resource "null_resource" "post_profiles" {
@@ -99,6 +83,6 @@ resource "null_resource" "post_profiles" {
     incus_profile.default,
     incus_profile.oci,
     incus_profile.datastore,
-    incus_profile.internal_default,
+    incus_profile.infra,
   ]
 }

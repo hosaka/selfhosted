@@ -70,10 +70,9 @@ module "ovn" {
   dhcp_range      = var.ovn.dhcp_range
   gateway         = var.router.gateway
   depends_on = [
-    null_resource.post_projects,
     null_resource.post_networks,
     null_resource.post_storage_pools,
-    incus_profile.internal_default,
+    incus_profile.infra,
   ]
 }
 

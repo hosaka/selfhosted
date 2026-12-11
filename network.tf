@@ -41,10 +41,6 @@ resource "incus_network" "lan_per_node" {
   config = {
     parent = var.cluster.uplink
   }
-
-  depends_on = [
-    null_resource.post_projects,
-  ]
 }
 
 resource "incus_network" "lan" {
@@ -63,7 +59,6 @@ resource "incus_network" "lan" {
   }
 
   depends_on = [
-    null_resource.post_projects,
     incus_network.lan_per_node,
   ]
 

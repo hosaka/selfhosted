@@ -86,12 +86,11 @@ resource "incus_certificate" "ups" {
 
 # Runs the driver for the UPS and powers off the cluster on low battery.
 resource "incus_instance" "nut" {
-  name    = "nut"
-  type    = "container"
-  project = "internal"
+  name = "nut"
+  type = "container"
 
   target   = var.target
-  profiles = ["default"]
+  profiles = ["infra"]
   image    = "images:debian/trixie/cloud"
 
   device {
@@ -209,7 +208,7 @@ resource "incus_instance" "nut" {
 # NUT's services fail until their config is pushed after the start, and only read it when they start
 resource "null_resource" "nut_restart" {
   provisioner "local-exec" {
-    command = "incus restart --project ${incus_instance.nut.project} ${incus_instance.nut.name}"
+    command = "incus restart ${incus_instance.nut.name}"
   }
 
   lifecycle {
