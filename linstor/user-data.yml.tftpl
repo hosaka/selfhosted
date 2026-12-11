@@ -134,4 +134,9 @@ packages:
 
 runcmd:
   - apt-mark hold linstor-controller linstor-common
+%{ if bootstrap ~}
   - systemctl enable --now linstor-controller
+  - timeout 300 sh -c 'until linstor controller version >/dev/null 2>&1; do sleep 2; done'
+%{ else ~}
+  - systemctl disable --now linstor-controller
+%{ endif ~}

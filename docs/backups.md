@@ -47,14 +47,14 @@ Every application plan excludes common patterns like `logs`, `log`, and `cache`,
 
 ### How a backup runs
 
-Application plans run three hooks around restic:
+Application plans run their hooks around restic:
 
-1. `dump-databases` runs `pg_dumpall` in each of the application's Postgres instances and writes plain SQL because restic deduplicates well between runs.
+1. `dump-databases` runs `pg_dumpall` in each of the application's Postgres instances and writes plain SQL because restic deduplicates well between runs. For the `linstor` plans, `export-linstor` has the LINSTOR controller export its database instead.
 2. `mount-clones` takes a `backup` snapshot of each volume, copies it into a `backup-<volume>` volume (it's a ZFS clone basically) and attaches the clone read-only.
 3. restic backs up the clones and the dumps.
 4. `unmount-clones` detaches and deletes the clones and the snapshots. It also runs when the backup fails, and `mount-clones` runs it first to clear anything a borked run might have left behind.
 
-A failing `dump-databases` or `mount-clones` cancels the backup. The snapshot makes the copy consistent without having to stop the applications.
+A failing `dump-databases`, `export-linstor` or `mount-clones` cancels the backup. The snapshot makes the copy consistent without having to stop the applications.
 
 The `nas` pool's volumes (`immich`, `opencloud`) are attached read-only and backed up live, without hooks.
 
@@ -101,6 +101,18 @@ incus exec backrest -- sh -c 'RESTIC_PASSWORD_FILE=/etc/backrest/restic.password
 ```
 
 The dump drops and recreates the databases and roles. Errors about dropping the role it runs as, or creating a role that already exists, are expected.
+
+**The LINSTOR controller**
+
+The controller's database is what ties the LINSTOR volumes together. The `linstor` plans back up an export of it.
+
+```bash
+just backup restore-linstor latest
+```
+
+This installs the satellites' LINSTOR version in `linstor-controller`, snapshots it as `before-restore`, imports the export and starts the controller. Then it runs `just os orphans`, which lists the `linstor` pool volumes and snapshots that only Incus or only LINSTOR knows.
+
+To move the controller to another member, or when its member is gone, set `linstor_target` in [main.tf](../main.tf) and apply. tofu replaces the controller, and the new one comes up installed but stopped, with the same address thanks to its pinned MAC and the router's static lease. Run the `linstor-nas` plan in the Backrest UI before the apply if the controller still works, then restore as above. Anything else that replaces the controller, a new image for example, leaves it stopped the same way. tofu needs every member online, so a dead member has to leave the cluster first.
 
 **From the `s3` repository**
 

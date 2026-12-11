@@ -1,0 +1,20 @@
+#!/bin/sh
+# Has each LINSTOR controller given export its database into ${dumps_path}. The running controller writes the export,
+# so it is consistent, and the copy it leaves behind is removed because it holds the DRBD secrets.
+set -eu
+
+file=/var/lib/linstor/backrest.json
+
+mkdir -p "${dumps_path}"
+
+for c in "$@"; do
+  incus exec "$c" -- rm -f "$file"
+  incus exec "$c" -- linstor controller export-db backrest
+  incus exec "$c" -- cat "$file" > "${dumps_path}/$c.json.tmp"
+  incus exec "$c" -- rm -f "$file"
+  if [ ! -s "${dumps_path}/$c.json.tmp" ]; then
+    echo "$c exported an empty database" >&2
+    exit 1
+  fi
+  mv "${dumps_path}/$c.json.tmp" "${dumps_path}/$c.json"
+done

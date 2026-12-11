@@ -19,6 +19,9 @@ locals {
     if contains([var.cluster.node-1.target, var.cluster.node-2.target, var.cluster.node-3.target], k)
   }
 
+  # also read by incus/os.just
+  linstor_target = var.cluster.node-1.target
+
   # where proxied requests come from, Caddy is on the OVN network
   trusted_proxies = [var.ovn.subnet]
 
@@ -49,8 +52,9 @@ locals {
 
 # Replicated storage
 module "linstor" {
-  source = "./linstor"
-  target = var.cluster.node-1.target
+  source    = "./linstor"
+  target    = local.linstor_target
+  bootstrap = var.linstor_bootstrap
   # Satellites and the pool's per-member config are bootstrap-time only,
   # members joining later are registered and configured during the join
   members    = local.founding_members
@@ -195,6 +199,7 @@ module "backups" {
     module.ingress.backups,
     module.jellyfin.backups,
     module.kavita.backups,
+    module.linstor.backups,
     module.metrics.backups,
     module.navidrome.backups,
     module.netbird.backups,

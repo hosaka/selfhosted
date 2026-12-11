@@ -177,14 +177,14 @@ linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
       done
     fi
 
-    tofu apply -auto-approve -target=module.linstor.null_resource.post_linstor_controller
+    tofu apply -auto-approve -var linstor_bootstrap=true -target=module.linstor.null_resource.post_linstor_controller
 
     for node in "${NODES[@]}"; do
       incus exec linstor-controller -- \
         linstor storage-pool create zfsthin "$node" nvme nvme/linstor || true
     done
 
-    tofu apply -auto-approve -target=module.linstor.null_resource.post_linstor
+    tofu apply -auto-approve -var linstor_bootstrap=true -target=module.linstor.null_resource.post_linstor
 
 _flasher-tool: (onpath 'go')
     go install github.com/lxc/incus-os/incus-osd/cmd/flasher-tool@latest

@@ -49,7 +49,8 @@ variable "sources" {
     volumes = optional(map(object({         # LINSTOR volumes, cloned from a snapshot and mounted read-only
       excludes = optional(list(string), []) # paths are relative to the volume
     })), {})
-    databases = optional(list(string), []) # Postgres instances, dumped with pg_dumpall
+    databases           = optional(list(string), []) # Postgres instances, dumped with pg_dumpall
+    linstor_controllers = optional(list(string), []) # LINSTOR controllers, their database exported with linstor controller export-db
   }))
 }
 

@@ -57,6 +57,7 @@ locals {
       paths = concat(
         [for v in keys(s.volumes) : "${local.apps_path}/${v}"],
         [for db in s.databases : "${local.dumps_path}/${db}.sql"],
+        [for c in s.linstor_controllers : "${local.dumps_path}/${c}.json"],
       )
       excludes = concat(local.excludes, flatten([
         for v, c in s.volumes : [for e in c.excludes : "${local.apps_path}/${v}/${e}"]
@@ -67,17 +68,20 @@ locals {
           onError       = "ON_ERROR_CANCEL"
           actionCommand = { command = "/usr/local/bin/dump-databases ${join(" ", s.databases)}" }
         }] : [],
-        [
-          {
-            conditions    = ["CONDITION_SNAPSHOT_START"]
-            onError       = "ON_ERROR_CANCEL"
-            actionCommand = { command = "/usr/local/bin/mount-clones ${join(" ", keys(s.volumes))}" }
-          },
-          {
-            conditions    = ["CONDITION_SNAPSHOT_END", "CONDITION_SNAPSHOT_ERROR"]
-            actionCommand = { command = "/usr/local/bin/unmount-clones ${join(" ", keys(s.volumes))}" }
-          },
-        ],
+        length(s.linstor_controllers) > 0 ? [{
+          conditions    = ["CONDITION_SNAPSHOT_START"]
+          onError       = "ON_ERROR_CANCEL"
+          actionCommand = { command = "/usr/local/bin/export-linstor ${join(" ", s.linstor_controllers)}" }
+        }] : [],
+        length(s.volumes) > 0 ? [{
+          conditions    = ["CONDITION_SNAPSHOT_START"]
+          onError       = "ON_ERROR_CANCEL"
+          actionCommand = { command = "/usr/local/bin/mount-clones ${join(" ", keys(s.volumes))}" }
+        }] : [],
+        length(s.volumes) > 0 ? [{
+          conditions    = ["CONDITION_SNAPSHOT_END", "CONDITION_SNAPSHOT_ERROR"]
+          actionCommand = { command = "/usr/local/bin/unmount-clones ${join(" ", keys(s.volumes))}" }
+        }] : [],
       )
     }
   }
@@ -181,6 +185,9 @@ locals {
       instance = "backrest"
     })
     dump-databases = templatefile("${path.module}/dump-databases.sh.tftpl", {
+      dumps_path = local.dumps_path
+    })
+    export-linstor = templatefile("${path.module}/export-linstor.sh.tftpl", {
       dumps_path = local.dumps_path
     })
     restore-volume = templatefile("${path.module}/restore-volume.sh.tftpl", {

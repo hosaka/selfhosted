@@ -166,6 +166,12 @@ variable "addresses" {
   }
 }
 
+# Set by `just bootstrap linstor`, see linstor/variables.tf.
+variable "linstor_bootstrap" {
+  type    = bool
+  default = false
+}
+
 # Container image versions for each module, see versions.auto.tfvars.
 variable "versions" {
   type = map(map(string))

@@ -34,7 +34,7 @@ resource "incus_instance" "linstor_controller" {
     "boot.autostart.priority" = 100
     "boot.stop.priority"      = -100
 
-    "cloud-init.user-data"      = file("${path.module}/user-data.yml")
+    "cloud-init.user-data"      = templatefile("${path.module}/user-data.yml.tftpl", { bootstrap = var.bootstrap })
     "cloud-init.network-config" = file("${path.module}/network-config.yml")
 
     # Instructs which interface should be used for IP reporting. LAN in this case.
@@ -54,7 +54,7 @@ resource "incus_instance" "linstor_controller" {
     type = "cloud-init"
   }
 
-  exec = local.satellite_execs
+  exec = var.bootstrap ? local.satellite_execs : {}
 }
 
 # Configure Incus to be able to communicate with the Linstor controller.
@@ -127,6 +127,14 @@ resource "null_resource" "post_linstor" {
 output "linstor_ip" {
   description = "Linstor Controller IP address"
   value       = incus_instance.linstor_controller.ipv4_address
+}
+
+output "backups" {
+  value = {
+    linstor = {
+      linstor_controllers = [incus_instance.linstor_controller.name]
+    }
+  }
 }
 
 output "linstor_api_address" {

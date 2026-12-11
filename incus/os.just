@@ -213,7 +213,7 @@ upgrade-controller version: (onpath 'incus') (onpath 'jq') (_wait 'LINSTOR to be
     {{ logger }}
     {{ ctl }} apt-get update -qq
     pkg=$({{ ctl }} apt-cache madison linstor-controller \
-      | awk -v v='{{ version }}-' 'index($3, v) == 1 { print $3; exit }')
+      | awk -v v='{{ version }}-' 'index($3, v) == 1 && !p { p = $3 } END { print p }')
     if [ -z "$pkg" ]; then
       error "linstor-controller {{ version }} isn't in LINBIT's repository yet"
     fi
@@ -279,6 +279,50 @@ drift:
       exit 1
     fi
     success "DRBD every device at the exact size of its volume"
+
+# an older controller database, restored from a backup, misses what was created since and still lists what was deleted
+[doc('list linstor pool volumes and snapshots only Incus or only LINSTOR knows')]
+[no-exit-message]
+orphans controller='linstor-controller': (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    export LC_ALL=C
+    ctl='incus exec {{ controller }} -- linstor -m --output-version v1'
+    # Incus names a snapshot through its volume's Aux/Incus/snapshot-name/<name> prop, a LINSTOR snapshot without one
+    # (a failed deployment, say) is listed under its own name; only Aux/Incus props are read, others hold DRBD secrets
+    # each line is the Incus-style key, a tab, and the LINSTOR names that deleting or renaming it takes
+    linstor=$({ $ctl resource-definition list && $ctl snapshot list; } 2>/dev/null | jq -rn '
+      input[0] as $definitions | input[0] as $snapshots
+      | $definitions[] | .name as $resource | .props as $p
+      | "\($p["Aux/Incus/type"] // "unknown")/\($p["Aux/Incus/name"] // $resource | ltrimstr("incus-volume-"))" as $v
+      | ([$p | to_entries[] | select(.key | startswith("Aux/Incus/snapshot-name/"))
+          | {(.value): (.key | ltrimstr("Aux/Incus/snapshot-name/"))}] | add // {}) as $named
+      | "\($v)\tresource \($resource)",
+        ($snapshots[] | select(.resource_name == $resource)
+          | "\($v)/\($named[.name] // .name)\tresource \($resource), snapshot \(.name)"
+            + (.flags | map(", \(.)") | add // ""))
+    ') || { echo "the LINSTOR controller doesn't answer"; exit 1; }
+    volumes=$(incus query '/1.0/storage-pools/linstor/volumes?recursion=1&all-projects=true' \
+      | jq -r '.[] | [.type, .project, .name] | @tsv')
+    incus=$(while IFS=$'\t' read -r type project name; do
+      [ -n "$type" ] || continue
+      echo "$type/${project}_$name"
+      incus query "/1.0/storage-pools/linstor/volumes/$type/$name/snapshots?project=$project" \
+        | jq -r --arg v "$type/${project}_$name" '.[] | "\($v)/\(split("/") | last)"'
+    done <<<"$volumes" | sort)
+    keys=$(cut -f1 <<<"$linstor" | sort)
+    only_incus=$(comm -23 <(echo "$incus") <(echo "$keys"))
+    only_linstor=$(comm -13 <(echo "$incus") <(echo "$keys"))
+    if [ -n "$only_incus$only_linstor" ]; then
+      [ -z "$only_incus" ] || while IFS= read -r key; do echo "only in Incus: $key"; done <<<"$only_incus"
+      [ -z "$only_linstor" ] || awk -F '\t' 'NR == FNR { only[$0]; next }
+        $1 in only { print "only in LINSTOR: " $1 " (" $2 ")" }' <(echo "$only_linstor") <(echo "$linstor") | sort
+      warning "LINSTOR and Incus disagree, docs/backups.md says what to do about it"
+      exit 1
+    fi
+    snapshots=$(grep -c '/.*/' <<<"$incus" || true)
+    success "LINSTOR and Incus agree on $(($(wc -l <<<"$incus") - snapshots)) volumes and $snapshots snapshots"
 
 _members: (onpath 'incus') (onpath 'jq') (onpath 'column')
     #!/usr/bin/env bash
@@ -377,16 +421,16 @@ _stage member: (onpath 'incus') (onpath 'jq')
     incus query -X POST --data '{"os_only": true}' '/os/1.0/system/update/:check?target={{ member }}' >/dev/null
     {{ just }} os::_wait "{{ member }}'s IncusOS update check" _checked {{ member }} "$before"
 
-# members with LINSTOR replicas first and the controller's last among them (main.tf's module "linstor"),
+# members with LINSTOR replicas first and the controller's last among them (main.tf's local.linstor_target),
 # then the diskless ones, which need their peers on the controller's version to attach their replicas again
 _order: (onpath 'tofu')
     #!/usr/bin/env bash
     set -euo pipefail
     tofu -chdir={{ quote(justfile_directory()) }} console -lock=false <<'EOF' | tr -d '"'
     join(" ", concat(
-      sort([for m in keys(local.founding_members) : m if m != var.cluster.node-1.target]),
-      [var.cluster.node-1.target],
-      sort(setsubtract(keys(local.members), keys(local.founding_members))),
+      sort([for m in keys(local.founding_members) : m if m != local.linstor_target]),
+      [local.linstor_target],
+      sort(setsubtract(keys(local.members), concat(keys(local.founding_members), [local.linstor_target]))),
     ))
     EOF
 
