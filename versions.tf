@@ -9,32 +9,38 @@ terraform {
     }
 
     random = {
-      source  = "hashicorp/random"
+      source = "hashicorp/random"
+      # renovate: datasource=github-releases depName=hashicorp/terraform-provider-random versioning=hashicorp
       version = "~>3.9.0"
     }
 
     null = {
-      source  = "hashicorp/null"
+      source = "hashicorp/null"
+      # renovate: datasource=github-releases depName=hashicorp/terraform-provider-null versioning=hashicorp
       version = "~>3.3.0"
     }
 
     lldap = {
-      source  = "tasansga/lldap"
+      source = "tasansga/lldap"
+      # renovate: datasource=github-releases depName=tasansga/terraform-provider-lldap extractVersion=^v(?<version>.+)$ versioning=hashicorp
       version = "~>0.4.5"
     }
 
     openwrt = {
-      source  = "foxboron/openwrt"
+      source = "foxboron/openwrt"
+      # renovate: datasource=github-releases depName=foxboron/terraform-provider-openwrt versioning=hashicorp
       version = "~>0.3.0"
     }
 
     desec = {
-      source  = "timofurrer/desec"
+      source = "timofurrer/desec"
+      # renovate: datasource=github-releases depName=timofurrer/terraform-provider-desec versioning=hashicorp
       version = "~>0.6.4"
     }
 
     netbird = {
-      source  = "netbirdio/netbird"
+      source = "netbirdio/netbird"
+      # renovate: datasource=github-releases depName=netbirdio/terraform-provider-netbird versioning=hashicorp
       version = "~>0.0.11"
     }
   }
