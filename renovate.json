@@ -36,14 +36,22 @@
         "ghcr.io/hotio/lidarr"
       ],
       "sourceUrl": "https://github.com/Lidarr/Lidarr"
+    },
+    {
+      "description": "Raise the provider constraint on every release, a patch release still fits the old ~> constraint",
+      "matchPackageNames": [
+        "lxc/terraform-provider-incus"
+      ],
+      "rangeStrategy": "bump"
     }
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Versions in versions.auto.tfvars with a `renovate:` annotation",
+      "description": "Versions in versions.auto.tfvars and versions.tf with a `renovate:` annotation",
       "managerFilePatterns": [
-        "/^versions\\.auto\\.tfvars$/"
+        "/^versions\\.auto\\.tfvars$/",
+        "/(^|/)versions\\.tf$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?(?: versioning=(?<versioning>\\S+))?\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
