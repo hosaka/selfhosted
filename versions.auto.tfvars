@@ -66,7 +66,7 @@ versions = {
     # renovate: datasource=docker depName=prom/blackbox-exporter
     blackbox_exporter = "0.30.0"
     # renovate: datasource=github-releases depName=grafana/grafana
-    grafana = "13.3.2"
+    grafana = "13.4.0"
     # renovate: datasource=github-releases depName=grafana/loki
     loki = "3.7.11"
     # renovate: datasource=github-releases depName=prometheus/prometheus
