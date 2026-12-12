@@ -90,7 +90,7 @@ versions = {
   }
   opencloud = {
     # renovate: datasource=docker depName=opencloudeu/opencloud-rolling
-    opencloud = "9.2.0"
+    opencloud = "9.3.0"
   }
   ovn = {
     ovn = "26.09"
