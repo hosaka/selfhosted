@@ -19,8 +19,10 @@ config dnsmasq
 	option localuse '0'
 	option noresolv '1'
 	option strictorder '1'
-%{ for name, address in dns_overrides ~}
+%{ for name, addresses in dns_overrides ~}
+%{ for address in addresses ~}
 	list address '/${name}/${address}'
+%{ endfor ~}
 	list server '/${name}/'
 %{ endfor ~}
 

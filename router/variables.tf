@@ -3,7 +3,7 @@ variable "gateway" {
   type = string
 }
 
-# Every member gets a static lease and a DNS record, the cluster name resolves to node-1
+# Every member gets a static lease and a DNS record, the cluster name resolves to all of them
 variable "cluster" {
   type = object({
     name = string
