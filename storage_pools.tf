@@ -26,6 +26,12 @@ resource "incus_storage_pool" "nas_per_node" {
   }
 }
 
+import {
+  for_each = local.imported_members
+  to       = incus_storage_pool.nas_per_node[each.key]
+  id       = "nas,target=${each.key}"
+}
+
 resource "incus_storage_pool" "nas" {
   name        = "nas"
   driver      = "zfs"
@@ -58,6 +64,12 @@ resource "incus_storage_pool" "ssd_per_node" {
   }
 }
 
+import {
+  for_each = local.imported_members
+  to       = incus_storage_pool.ssd_per_node[each.key]
+  id       = "ssd,target=${each.key}"
+}
+
 resource "incus_storage_pool" "ssd" {
   name        = "ssd"
   driver      = "zfs"
@@ -72,7 +84,7 @@ resource "incus_storage_pool" "ssd" {
 }
 
 resource "incus_storage_pool" "local_per_node" {
-  for_each = local.founding_members
+  for_each = local.members
 
   name   = "local"
   driver = "zfs"
@@ -88,6 +100,12 @@ resource "incus_storage_pool" "local_per_node" {
       config["source"],
     ]
   }
+}
+
+import {
+  for_each = local.imported_members
+  to       = incus_storage_pool.local_per_node[each.key]
+  id       = "local,target=${each.key}"
 }
 
 resource "incus_storage_pool" "local" {

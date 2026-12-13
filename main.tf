@@ -11,13 +11,10 @@ data "incus_cluster" "this" {
 locals {
   members = data.incus_cluster.this.is_clustered ? { for k, v in data.incus_cluster.this.members : k => v } : {}
 
-  # Members the cluster-wide pools and networks were created with.
-  # Their per-member config can only be defined before a pool or network exists,
-  # members joining later get it from the `incus cluster join` prompts.
-  founding_members = {
-    for k, v in local.members : k => v
-    if contains([var.cluster.node-1.target, var.cluster.node-2.target, var.cluster.node-3.target], k)
-  }
+  # per-member pool and network config can only be created along with the pool or network,
+  # members joining later get theirs from `incus cluster join` and are imported,
+  # except on a new cluster where the bootstrap steps create them.
+  imported_members = var.bootstrap ? toset([]) : toset(keys(local.members))
 
   # also read by incus/os.just
   linstor_target = var.cluster.node-1.target
@@ -52,13 +49,17 @@ locals {
 
 # Replicated storage
 module "linstor" {
-  source    = "./linstor"
-  target    = local.linstor_target
-  bootstrap = var.linstor_bootstrap
-  # Satellites and the pool's per-member config are bootstrap-time only,
-  # members joining later are registered and configured during the join
-  members    = local.founding_members
+  source     = "./linstor"
+  target     = local.linstor_target
+  bootstrap  = var.bootstrap
+  members    = local.members
   depends_on = [null_resource.post_server]
+}
+
+import {
+  for_each = local.imported_members
+  to       = module.linstor.incus_storage_pool.linstor_per_node[each.key]
+  id       = "linstor,target=${each.key}"
 }
 
 # OVN central database, the control plane of the ovn network

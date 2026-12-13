@@ -32,7 +32,7 @@ locals {
 }
 
 resource "incus_network" "lan_per_node" {
-  for_each = local.founding_members
+  for_each = local.members
 
   name   = "lan"
   type   = "physical"
@@ -41,6 +41,12 @@ resource "incus_network" "lan_per_node" {
   config = {
     parent = var.cluster.uplink
   }
+}
+
+import {
+  for_each = local.imported_members
+  to       = incus_network.lan_per_node[each.key]
+  id       = "lan,target=${each.key}"
 }
 
 resource "incus_network" "lan" {

@@ -166,8 +166,8 @@ variable "addresses" {
   }
 }
 
-# Set by `just bootstrap linstor`, see linstor/variables.tf.
-variable "linstor_bootstrap" {
+# Set by the `just bootstrap` steps on a new cluster, see linstor/variables.tf.
+variable "bootstrap" {
   type    = bool
   default = false
 }

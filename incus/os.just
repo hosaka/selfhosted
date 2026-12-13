@@ -72,7 +72,8 @@ update: (onpath 'incus')
       exit 0
     fi
     todo=()
-    for m in $({{ just }} os::_order); do
+    order=$({{ just }} os::_order)
+    for m in $order; do
       if [[ " ${pending[*]} " == *" $m "* ]]; then todo+=("$m"); fi
     done
 
@@ -423,16 +424,25 @@ _stage member: (onpath 'incus') (onpath 'jq')
 
 # members with LINSTOR replicas first and the controller's last among them (main.tf's local.linstor_target),
 # then the diskless ones, which need their peers on the controller's version to attach their replicas again
-_order: (onpath 'tofu')
+_order: (onpath 'incus') (onpath 'jq') (onpath 'tofu')
     #!/usr/bin/env bash
     set -euo pipefail
-    tofu -chdir={{ quote(justfile_directory()) }} console -lock=false <<'EOF' | tr -d '"'
-    join(" ", concat(
-      sort([for m in keys(local.founding_members) : m if m != local.linstor_target]),
-      [local.linstor_target],
-      sort(setsubtract(keys(local.members), concat(keys(local.founding_members), [local.linstor_target]))),
-    ))
-    EOF
+    controller=$(tofu -chdir={{ quote(justfile_directory()) }} console -lock=false <<<'local.linstor_target' \
+      | tr -d '"')
+    members=$(incus cluster list -f csv -c n | sort)
+    disks=() diskless=()
+    for m in $members; do
+      if [ "$m" = "$controller" ]; then continue; fi
+      linstor=$(incus query "/os/1.0/system/storage?target=$m" \
+        | jq 'any(.config.pools[]?.volumes[]?; .use == "linstor")')
+      if [ "$linstor" = true ]; then
+        disks+=("$m")
+      else
+        diskless+=("$m")
+      fi
+    done
+    order=("${disks[@]}" "$controller" "${diskless[@]}")
+    echo "${order[*]}"
 
 # the newest build a member runs or has staged, fails unless every member runs or has staged it
 [no-exit-message]
