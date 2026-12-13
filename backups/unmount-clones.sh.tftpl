@@ -3,9 +3,19 @@
 # so it also cleans up after a run that failed half-way.
 rc=0
 
+# Incus removes the device's mount path through its forkfile helper, which exits after 15s idle and resets a
+# connection that arrives just then, a retry starts a fresh one
+remove_device() {
+  for _ in 1 2 3; do
+    incus config device remove "${instance}" "$1" && return 0
+    sleep 2
+  done
+  return 1
+}
+
 for v in "$@"; do
   if incus config device show "${instance}" | grep -q "^src-$v:"; then
-    incus config device remove "${instance}" "src-$v" || rc=1
+    remove_device "src-$v" || rc=1
   fi
   if incus storage volume show linstor "backup-$v" >/dev/null 2>&1; then
     incus storage volume delete linstor "backup-$v" || rc=1
