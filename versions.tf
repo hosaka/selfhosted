@@ -10,13 +10,13 @@ terraform {
 
     random = {
       source = "hashicorp/random"
-      # renovate: datasource=github-releases depName=hashicorp/terraform-provider-random versioning=hashicorp
+      # renovate-off: datasource=github-releases depName=hashicorp/terraform-provider-random versioning=hashicorp
       version = "~>3.9.0"
     }
 
     null = {
       source = "hashicorp/null"
-      # renovate: datasource=github-releases depName=hashicorp/terraform-provider-null versioning=hashicorp
+      # renovate-off: datasource=github-releases depName=hashicorp/terraform-provider-null versioning=hashicorp
       version = "~>3.3.0"
     }
 
