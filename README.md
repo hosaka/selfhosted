@@ -103,6 +103,11 @@ It is a good idea to check the IP address of the `linstor-controller` instance a
 incus info linstor-controller
 ```
 
+Once every node has joined and the first full `tofu apply` has run, point the `cluster` remote at its DNS name:
+```bash
+just bootstrap remote
+```
+
 ### Network
 
 A [frp server](https://github.com/fatedier/frp) on a VPS is the entrypoint with Caddy acting as a reverse proxy to other services. See a brief overview of how various clients can access services in [Ingress Documentation](docs/ingress.md) or see the [ingress/](ingress/) module for more details.
