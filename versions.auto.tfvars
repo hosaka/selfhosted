@@ -6,7 +6,7 @@ versions = {
   }
   backups = {
     # renovate: datasource=github-releases depName=garethgeorge/backrest
-    backrest = "1.14.1"
+    backrest = "1.15.1"
     # renovate: datasource=github-releases depName=ngosang/restic-exporter
     restic_exporter = "2.2.1"
     # standalone client, from the release matching the cluster
