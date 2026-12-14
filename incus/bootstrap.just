@@ -60,43 +60,61 @@ image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
 flash image target:
     {{ sudo }} dd bs=4M if={{ image }} of={{ target }} status=progress oflag=sync
 
+[arg('yes', long='yes', value='true', help="Accept the nodes' certificates and answer the join questions")]
 [doc('form the cluster from var.cluster once the nodes run IncusOS')]
-cluster: (onpath 'incus') (onpath 'tofu')
+cluster yes='false': (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    # the cluster name, the founding nodes' names and addresses from var.cluster
-    read -r name node1 ip1 node2 ip2 node3 ip3 < <(tofu console -lock=false <<'EOF' | tr -d '"'
+    # the cluster name, the nodes' names and addresses from var.cluster, the console prints warnings before it
+    read -r name node1 ip1 node2 ip2 node3 ip3 node4 ip4 < <(
+      tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
     join(" ", [
       var.cluster.name,
       var.cluster.node-1.target, var.cluster.node-1.ipv4_address,
       var.cluster.node-2.target, var.cluster.node-2.ipv4_address,
       var.cluster.node-3.target, var.cluster.node-3.ipv4_address,
+      var.cluster.node-4.target, var.cluster.node-4.ipv4_address,
     ])
     EOF
     ) || true
-    if [ -z "${ip3:-}" ]; then
+    if [ -z "${ip4:-}" ]; then
       error "couldn't read var.cluster, decrypt and init first"
     fi
+
+    yes={{ yes }}
+    accept=()
+    if [ "$yes" = true ]; then accept=(--accept-certificate); fi
+    # incus cluster join asks for the node's address, its member name and whether to wipe it
+    join() {
+      if [ "$yes" = true ]; then
+        printf '%s\n%s\nyes\n' "$2" "$1" | incus cluster join "$name": "$1":
+      else
+        incus cluster join "$name": "$1":
+      fi
+    }
     set -x
 
     # add individual nodes first
-    incus remote add "$node1" "$ip1"
-    incus remote add "$node2" "$ip2"
-    incus remote add "$node3" "$ip3"
+    incus remote add "$node1" "$ip1" "${accept[@]}"
+    incus remote add "$node2" "$ip2" "${accept[@]}"
+    incus remote add "$node3" "$ip3" "${accept[@]}"
+    incus remote add "$node4" "$ip4" "${accept[@]}"
     # enable cluster and set it as default
     incus config set "$node1": cluster.https_address="$ip1":8443
     incus cluster enable "$node1": "$node1"
-    incus remote add "$name" "$ip1"
+    incus remote add "$name" "$ip1" "${accept[@]}"
     incus remote switch "$name"
     # join the remaining nodes
-    incus cluster join "$name": "$node2":
-    incus cluster join "$name": "$node3":
+    join "$node2" "$ip2"
+    join "$node3" "$ip3"
+    join "$node4" "$ip4"
     # remove individual nodes
     incus remote remove "$node1"
     incus remote remove "$node2"
     incus remote remove "$node3"
+    incus remote remove "$node4"
 
 [arg('args', help='Passed to tofu apply')]
 [doc('apply the base resources: projects, networks, storage and profiles')]
