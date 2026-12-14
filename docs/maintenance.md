@@ -66,25 +66,53 @@ If it won't come back, remove it from the cluster:
 incus cluster remove --force node-n
 ```
 
-That deletes every instance Incus had on it. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's `local` pool is gone and comes back from [backups](backups.md). The node's entries in the per-node pools and networks drop out of the tofu state on the next refresh. Don't apply a plan that destroys one of the `*_per_node` entries, the provider deletes the whole pool or network.
+That deletes every instance Incus had on it. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's own pools (`local`, and `nas` and `ssd` on node-4) is gone and comes back from [backups](backups.md).
 
-Then point every `target` in [main.tf](../main.tf) that names the node at another one and apply. The instances come back there with their `linstor` volumes attached. LINSTOR keeps listing the node and its replicas until it's told the node is lost:
+The tofu state still holds the node's entries in the per-node resources. Refreshing some of them fails now that the member is gone, and the ones with a destroy step would run it against the missing member. Drop them all from the state instead of letting tofu destroy them, for a `*_per_node` pool or network the provider would delete the whole pool or network:
+```bash
+tofu state list | grep -F '["node-n"]' | xargs -d '\n' tofu state rm
+```
+
+Then point everything that names the node at another one: every `target` in [main.tf](../main.tf), and for node-4 the volumes in [storage_volumes.tf](../storage_volumes.tf). Every node is an OVN chassis and three of them run the OVN central database, see [OVN](#ovn) for both. Apply, and the instances come back on their new nodes with their `linstor` volumes attached. LINSTOR keeps listing the node and its replicas until it's told the node is lost:
 ```bash
 incus exec linstor-controller -- linstor node lost node-n
 ```
 
+The `linstor` volumes run on the replicas left until the node is rebuilt, see [Rebuilding a Node](#rebuilding-a-node).
+
+### OVN
+
+OVN keeps a lost node's chassis registered with the node's address, and a rebuilt node can't register its own at the same address until it's gone. Find it by its hostname and delete it:
+```bash
+incus exec ovn-central-2 -- ovn-sbctl --no-leader-only --columns=name,hostname list Chassis
+incus exec ovn-central-2 -- ovn-sbctl --no-leader-only chassis-del <name>
+```
+
+The OVN router's LAN side runs on one node and moves to another on its own when that node is lost, every node is a candidate.
+
+The OVN central database runs on three nodes and needs two of them to agree. A lost node's central moves to the node that has none, node-4 today, and keeps its address. For node-1, in [environment.auto.tfvars](../environment.auto.tfvars):
+```hcl
+  central = {
+    node-2 = "10.10.0.242"
+    node-3 = "10.10.0.243"
+    node-4 = "10.10.0.241"
+  }
+```
+
+Before applying, remove the lost central from both databases through one of the others:
+```bash
+incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnnb_db.ctl cluster/kick OVN_Northbound tcp:10.10.0.241:6643
+incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnsb_db.ctl cluster/kick OVN_Southbound tcp:10.10.0.241:6644
+```
+
+The apply creates the new central, which joins the existing databases through one of the other members (see [ovn/central.tf](../ovn/central.tf)). The addresses stay the same, so the chassis and the node seeds don't change. A rebuilt node doesn't get its central back, it's the spare from then on.
+
 ### node-1
 
-Three things on node-1 need more than a new `target`:
+Two things on node-1 need more than a new `target`:
 
-- `linstor-controller`: no `linstor` volume can attach anywhere until it runs again. Change `linstor_target`, apply only the controller with `tofu apply -target=module.linstor.incus_instance.linstor_controller`, restore it as in [Restores](backups.md#restores), then apply the rest.
+- `linstor-controller`: no `linstor` volume can attach anywhere until it runs again. Change `linstor_target`, apply only the controller with `tofu apply -target=module.linstor.incus_instance.linstor_controller`, restore it as in [Restores](backups.md#restores), then apply the rest. The controller depends on the OVN network through the default profile, so that first apply makes the [OVN](#ovn) changes too. Edit the config for them before it.
 - `nut`: move the UPS's USB cable to another node and point the `ups` module's `target` and `cluster_address` at it.
-- `ovn-central-1`: OVN keeps running on `ovn-central-2` and `ovn-central-3`, which are still a majority. The first node in `ovn.central` creates the OVN databases (see [ovn/central.tf](../ovn/central.tf)), so a new `ovn-central-1` would start empty ones instead of joining the other two. Drop node-1 from `ovn.central` in [environment.auto.tfvars](../environment.auto.tfvars) instead, and remove its old member from both databases:
-  ```bash
-  incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnnb_db.ctl cluster/kick OVN_Northbound tcp:10.10.0.241:6643
-  incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnsb_db.ctl cluster/kick OVN_Southbound tcp:10.10.0.241:6644
-  ```
-  Adding node-1 back to `ovn.central` needs a change in `ovn/central.tf` first, so that a new member joins the existing databases.
 
 ### Rebuilding a Node
 
@@ -102,11 +130,15 @@ A rebuilt node keeps its name and address, they come from its seed in `incus/nod
    ```bash
    incus exec cluster:linstor-controller -- linstor node create node-n <node address> --node-type satellite
    ```
-4. Join the cluster and answer the prompts with what the other nodes have, `incus storage show cluster:<pool> --target node-2` and `incus network show cluster:lan --target node-2` list it. Then go back to the cluster remote:
+4. Join the cluster. Give `node-n` as the member name, the prompt offers the node's full domain name, which LINSTOR doesn't know as a satellite. Answer the other prompts with what the other nodes have, `incus storage show cluster:<pool> --target node-2` and `incus network show cluster:lan --target node-2` list it. Then go back to the cluster remote:
    ```bash
    incus cluster join cluster: node-n:
    incus remote switch cluster
    incus remote remove node-n
    ```
+   A join that fails leaves the node's certificate trusted under the name it tried, which makes the next attempt fail too. Find it with `incus config trust list cluster:` and remove it with `incus config trust remove cluster:<fingerprint>` first.
 5. Run a plain `tofu apply`, it imports the node's entries in the per-node pools and networks. Not `just bootstrap server`, which turns the imports off.
-6. The node is a LINSTOR satellite without a disk now. To give it one, do for it what `just bootstrap linstor` does: create the `nvme` pool and its `linstor` volume, then `linstor storage-pool create zfsthin node-n nvme nvme/linstor` on the controller.
+6. The node is a LINSTOR satellite without a disk now. To give it one, do for it what `just bootstrap linstor` does: wipe the drive, `zpool create` refuses it while it still carries the old `nvme` pool, create the `nvme` pool and its `linstor` volume, then `linstor storage-pool create zfsthin node-n nvme nvme/linstor` on the controller. Then bring the `linstor` volumes back to three replicas:
+   ```bash
+   incus exec linstor-controller -- linstor resource-group adjust linstor
+   ```
