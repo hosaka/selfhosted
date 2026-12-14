@@ -3,7 +3,7 @@ locals {
     webui = 9898
   }
 
-  data_path    = "/var/lib/backrest" # run history, restic's cache and the Incus client
+  data_path    = "/var/lib/backrest" # run history, runtime config, restic's cache and the Incus client
   apps_path    = "/source/apps"      # mount-clones attaches each volume's clone under here
   restore_path = "/restore"          # restore-volume attaches the volume it restores under here
   dumps_path   = "/var/lib/backup/db"
@@ -11,6 +11,7 @@ locals {
   nas_repo     = "/repos/nas"
 
   incus_conf      = "/etc/incus"
+  external_config = "/etc/backrest/config.json"
   restic_password = "/etc/backrest/restic.password" # both repos share it, but could be different
 
   # common patterns to exclude
@@ -94,9 +95,7 @@ locals {
     }
   }
 
-  # Backrest rewrites this file, so changes made in the UI will be lost
   backrest_config = jsonencode({
-    version  = 6
     instance = "cluster"
 
     repos = [
@@ -162,7 +161,7 @@ locals {
 
   start_script = templatefile("${path.module}/start.sh.tftpl", {
     wait_for = [
-      "/config/config.json",
+      local.external_config,
       local.restic_password,
       "${local.incus_conf}/config.yml",
       "${local.incus_conf}/client.crt",
@@ -200,6 +199,10 @@ locals {
       # anchored at the volume's root
       volumes = { for v, c in local.volumes : v => [for e in c.excludes : "/${e}"] }
     })
+    reload-config = templatefile("${path.module}/reload-config.sh.tftpl", {
+      webui_port      = local.backrest_ports.webui
+      external_config = local.external_config
+    })
   }
 
   incus_config = yamlencode({
@@ -217,7 +220,7 @@ locals {
 }
 
 # Repository ids. They're normally restic's repository ids, but nothing checks that they match,
-# and setting them up front avoids backrest attempting to initialize the repos, which rewrites the config.
+# and setting them up front keeps backrest from looking them up in the repositories.
 resource "random_id" "nas_repo" {
   byte_length = 32
 }
@@ -279,7 +282,7 @@ resource "incus_instance" "backrest" {
 
   file {
     content            = sensitive(local.backrest_config)
-    target_path        = "/config/config.json"
+    target_path        = local.external_config
     mode               = "0600"
     create_directories = true
   }
@@ -373,10 +376,12 @@ resource "incus_instance" "backrest" {
     # files are pushed after the start, backrest-start waits for the rest of them
     "oci.entrypoint" = "/bin/sh -c 'while [ ! -x /usr/local/bin/backrest-start ]; do sleep 1; done; exec /usr/local/bin/backrest-start'"
 
-    "environment.TZ"             = var.timezone
-    "environment.BACKREST_DATA"  = "${local.data_path}/data"
-    "environment.XDG_CACHE_HOME" = "${local.data_path}/cache"
-    "environment.INCUS_CONF"     = local.incus_conf
+    "environment.TZ"                       = var.timezone
+    "environment.BACKREST_DATA"            = "${local.data_path}/data"
+    "environment.BACKREST_CONFIG"          = "${local.data_path}/config.json"
+    "environment.BACKREST_EXTERNAL_CONFIG" = local.external_config
+    "environment.XDG_CACHE_HOME"           = "${local.data_path}/cache"
+    "environment.INCUS_CONF"               = local.incus_conf
   }
 
   lifecycle {
@@ -392,11 +397,22 @@ resource "incus_instance" "backrest" {
 
 resource "null_resource" "backrest_restart" {
   triggers = {
-    config = nonsensitive(sha1(local.backrest_config))
-    start  = sha1(local.start_script)
+    start = sha1(local.start_script)
   }
 
   provisioner "local-exec" {
     command = "incus restart ${incus_instance.backrest.name}"
   }
+}
+
+resource "null_resource" "backrest_reload" {
+  triggers = {
+    config = nonsensitive(sha1(local.backrest_config))
+  }
+
+  provisioner "local-exec" {
+    command = "incus exec ${incus_instance.backrest.name} -- reload-config"
+  }
+
+  depends_on = [null_resource.backrest_restart]
 }

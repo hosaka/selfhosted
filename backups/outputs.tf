@@ -1,6 +1,6 @@
 output "probes" {
   value = [
-    "https://backup.${var.public_domain}/",
+    "https://backup.${var.public_domain}/readyz",
   ]
 }
 

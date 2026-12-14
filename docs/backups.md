@@ -16,7 +16,7 @@ The schedule runs in the cluster's local time, which comes from the network seed
 
 ## Backrest
 
-Backrest is configured by tofu from [backups/backrest.tf](../backups/backrest.tf), any change made in the UI are lost on the next apply.
+Backrest is configured by tofu from [backups/backrest.tf](../backups/backrest.tf) in its [declarative config](https://github.com/garethgeorge/backrest/blob/main/docs/src/cookbooks/declarative-config.md) mode, so the configuration can't be changed in the UI.
 
 The container talks to the Incus API with its own client certificate ([backups/backup.crt](../backups/backup.crt)). It needs it to snapshot, clone and attach volumes and to dump databases.
 

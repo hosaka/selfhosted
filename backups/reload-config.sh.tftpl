@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+# SIGHUP kills backrest until its handler is set up, which happens before the web server starts
+timeout 60 sh -c 'until curl -fs -o /dev/null http://127.0.0.1:${webui_port}/healthz; do sleep 1; done'
+/backrest --validate-config --external-config "${external_config}"
+pkill -HUP -x backrest
