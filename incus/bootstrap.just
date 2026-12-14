@@ -191,7 +191,9 @@ storage yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq'
 [arg('args', help='Passed to tofu apply')]
 [doc('apply the base resources: projects, networks, storage and profiles')]
 server *args: (onpath 'tofu')
-    tofu apply -var bootstrap=true -target=null_resource.post_server {{ args }}
+    # one resource at a time: members creating instances at once from an image the cluster didn't have yet
+    # have left one of them with an empty copy, which Incus kept using until the image was deleted
+    tofu apply -parallelism=1 -var bootstrap=true -target=null_resource.post_server {{ args }}
 
 [doc('create the LINSTOR storage pools and controller')]
 linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
