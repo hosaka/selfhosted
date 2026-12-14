@@ -57,7 +57,7 @@ If the shutdown itself stops half-way after the apps are stopped, running `just 
 
 ## Losing a Node
 
-None of this has been tried on this cluster yet.
+This has been rehearsed in the [test harness](testing.md), losing node-1, rebuilding it and then losing node-4, but not on the cluster itself.
 
 A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because the cluster name resolves to every node. tofu can't plan until the node is back or has left the cluster.
 
