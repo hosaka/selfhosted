@@ -172,6 +172,12 @@ variable "bootstrap" {
   default = false
 }
 
+# Set by `just bootstrap linstor` to the satellites' LINSTOR version, see linstor/variables.tf.
+variable "linstor_controller_version" {
+  type    = string
+  default = null
+}
+
 # Container image versions for each module, see versions.auto.tfvars.
 variable "versions" {
   type = map(map(string))

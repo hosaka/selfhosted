@@ -129,10 +129,19 @@ package_upgrade: false
 
 packages:
   - linstor-client
+%{ if controller_version == null ~}
   - linstor-controller
+%{ endif ~}
   - python3-setuptools
 
 runcmd:
+%{ if controller_version != null ~}
+  - >-
+    pkg=$(apt-cache madison linstor-controller
+    | awk -v v='${controller_version}-' 'index($3, v) == 1 && !p { p = $3 } END { print p }')
+    && [ -n "$pkg" ]
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "linstor-controller=$pkg" "linstor-common=$pkg"
+%{ endif ~}
   - apt-mark hold linstor-controller linstor-common
 %{ if bootstrap ~}
   - systemctl enable --now linstor-controller

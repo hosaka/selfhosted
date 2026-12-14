@@ -34,7 +34,10 @@ resource "incus_instance" "linstor_controller" {
     "boot.autostart.priority" = 100
     "boot.stop.priority"      = -100
 
-    "cloud-init.user-data"      = templatefile("${path.module}/user-data.yml.tftpl", { bootstrap = var.bootstrap })
+    "cloud-init.user-data" = templatefile("${path.module}/user-data.yml.tftpl", {
+      bootstrap          = var.bootstrap
+      controller_version = var.controller_version
+    })
     "cloud-init.network-config" = file("${path.module}/network-config.yml")
   }
 

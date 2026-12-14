@@ -2,6 +2,8 @@
 
 import '../common.just'
 
+just := just_executable() + ' --justfile ' + quote(justfile())
+
 set working-directory := '..'
 
 [doc('list the steps (default)')]
@@ -195,20 +197,22 @@ server *args: (onpath 'tofu')
     # have left one of them with an empty copy, which Incus kept using until the image was deleted
     tofu apply -parallelism=1 -var bootstrap=true -target=null_resource.post_server {{ args }}
 
+[arg('yes', long='yes', value='true', help='Wipe the drives for the LINSTOR pools without asking')]
 [doc('create the LINSTOR storage pools and controller')]
-linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
+linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
     NODES=(node-1 node-2 node-3)
+    yes={{ yes }}
 
     declare -A disks
 
     for node in "${NODES[@]}"; do
       show=$(incus admin os system storage show --target "$node")
 
-      if echo "$show" | yq -e '.state.pools[] | select(.name == "nvme")' >/dev/null 2>&1; then
+      if echo "$show" | yq -e '.config.pools[] | select(.name == "nvme")' >/dev/null 2>&1; then
         info "$node: nvme pool already exists, skipping"
         continue
       fi
@@ -244,18 +248,19 @@ linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
       for node in "${NODES[@]}"; do
         if [ -n "${disks[$node]:-}" ]; then header "$node: ${disks[$node]}"; fi
       done
-      yono "wipe these drives and use them for linstor pool (double check the drive ids)?" || exit 1
+      # wipe-drive asks again for each drive, unless --yes
+      force=(--force)
+      if [ "$yes" != true ]; then
+        yono "wipe these drives and use them for linstor pool (double check the drive ids)?" || exit 1
+        force=()
+      fi
 
       for node in "${NODES[@]}"; do
         [ -n "${disks[$node]:-}" ] || continue
 
         # wipe the drives beforehand (if a ZFS volume already exists, creating one will fail)
-        incus admin os system storage wipe-drive -d "$(jq -nc --arg id "${disks[$node]}" '{id: $id}')" --target "$node"
-
-        # make sure the linstor service is enabled in incus
-        incus admin os service show linstor --target "$node" \
-          | yq '.config.enabled = true' \
-          | incus admin os service edit linstor --target "$node"
+        incus admin os system storage wipe-drive "${force[@]}" -d "$(jq -nc --arg id "${disks[$node]}" '{id: $id}')" \
+          --target "$node"
 
         # create a ZFS pool with devices
         incus admin os system storage show --target "$node" \
@@ -269,14 +274,27 @@ linstor: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
       done
     fi
 
-    tofu apply -auto-approve -var bootstrap=true -target=module.linstor.null_resource.post_linstor_controller
+    # every member runs a satellite, the ones without a drive for diskless volumes
+    mapfile -t members < <(incus cluster list -f csv -c n)
+    for member in "${members[@]}"; do
+      incus admin os service show linstor --target "$member" \
+        | yq '.config.enabled = true' \
+        | incus admin os service edit linstor --target "$member"
+    done
+
+    # the controller has to run the satellites' LINSTOR version, which the pin keeps through reboots
+    tofu apply -auto-approve -var bootstrap=true -target=null_resource.os_linstor_pin
+    version=$({{ just }} os::_staged node-1)
+    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
+      -target=module.linstor.null_resource.post_linstor_controller
 
     for node in "${NODES[@]}"; do
       incus exec linstor-controller -- \
         linstor storage-pool create zfsthin "$node" nvme nvme/linstor || true
     done
 
-    tofu apply -auto-approve -var bootstrap=true -target=module.linstor.null_resource.post_linstor
+    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
+      -target=module.linstor.null_resource.post_linstor
 
 [doc('point the cluster remote at the cluster name, once every node has joined and a full tofu apply has run')]
 remote: (onpath 'incus') (onpath 'tofu') (onpath 'getent')

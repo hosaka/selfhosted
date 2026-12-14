@@ -49,11 +49,13 @@ locals {
 
 # Replicated storage
 module "linstor" {
-  source     = "./linstor"
-  target     = local.linstor_target
-  bootstrap  = var.bootstrap
-  members    = local.members
-  depends_on = [null_resource.post_server]
+  source    = "./linstor"
+  target    = local.linstor_target
+  bootstrap = var.bootstrap
+  members   = local.members
+
+  controller_version = var.linstor_controller_version
+  depends_on         = [null_resource.post_server]
 }
 
 import {

@@ -12,6 +12,12 @@ variable "members" {
   type = map(any)
 }
 
+variable "controller_version" {
+  description = "LINSTOR version the controller installs instead of the newest, the satellites' own. Only for a brand-new cluster."
+  type        = string
+  default     = null
+}
+
 variable "timezone" {
   type    = string
   default = "UTC"
