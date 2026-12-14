@@ -28,13 +28,14 @@ init *args: (onpath 'tofu') (onpath 'prek') (onpath 'git')
 
 [arg('args', help='Passed to tofu validate')]
 [doc('format, validate and lint the configuration')]
-lint *args: (onpath 'tofu') (onpath 'git') && _lint-just
+lint *args: (onpath 'tofu') (onpath 'git') && _lint-shell
     git ls-files --cached --others --exclude-standard '*.tf' '*.tfvars' '*.tftest.hcl' \
       | xargs tofu fmt -check -diff
     tofu validate -lint=all {{ args }}
 
-# shellcheck every recipe of the justfile and its modules, keeps recipe bodies under 120 columns
-_lint-just: (onpath 'shellcheck') (onpath 'jq') (onpath 'git')
+# shellcheck every recipe of the justfile and its modules and the shell files next to them, which shfmt checks too,
+# keeps recipe bodies under 120 columns
+_lint-shell: (onpath 'shellcheck') (onpath 'shfmt') (onpath 'jq') (onpath 'git')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -59,8 +60,13 @@ _lint-just: (onpath 'shellcheck') (onpath 'jq') (onpath 'git')
       failed=1
     fi
 
-    if [ "$failed" -ne 0 ]; then error "the justfiles need fixing"; fi
-    success "every recipe passes shellcheck"
+    mapfile -t specs < <(git ls-files '*.just' justfile | xargs -n1 dirname | sort -u | sed 's|.*|:(glob)&/*.sh|')
+    mapfile -t scripts < <(git ls-files --cached --others --exclude-standard -- "${specs[@]}")
+    if ! shellcheck -f gcc "${scripts[@]}"; then failed=1; fi
+    if ! shfmt -i 2 -d "${scripts[@]}"; then failed=1; fi
+
+    if [ "$failed" -ne 0 ]; then error "the justfiles or shell files need fixing"; fi
+    success "every recipe and shell file passes shellcheck, and shfmt has nothing to change"
 
 [arg('args', help='Passed to tofu plan')]
 [arg('module', help='Module to plan, every one when empty')]
