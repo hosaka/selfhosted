@@ -48,9 +48,10 @@ image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
         apps=incus/$node
       fi
 
-      tar -cvf "seed-$node.tar" --directory=incus/ incus.yml update.yml
-      tar -rvf "seed-$node.tar" --directory="$apps"/ applications.yml
-      tar -rvf "seed-$node.tar" --directory="incus/$node/" install.yml network.yml services.yml
+      # flasher-tool takes regular files only, seeds may be links to the test harness' own
+      tar -cvf "seed-$node.tar" --dereference --directory=incus/ incus.yml update.yml
+      tar -rvf "seed-$node.tar" --dereference --directory="$apps"/ applications.yml
+      tar -rvf "seed-$node.tar" --dereference --directory="incus/$node/" install.yml network.yml services.yml
       flasher-tool --channel=stable --format={{ format }} --seed="seed-$node.tar"
       mv IncusOS_*.{{ format }} "incus-os-$node.{{ format }}"
       rm "seed-$node.tar"

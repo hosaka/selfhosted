@@ -16,8 +16,11 @@ import 'common.just'
 @usage +args:
     just --usage {{ args }}
 
-# cluster setup from scratch, one step at a time
+# cluster setup from scratch
 mod bootstrap 'incus/bootstrap.just'
+
+# cluster test harness on local VMs
+mod test 'test/test.just'
 
 [arg('args', help='Passed to tofu init')]
 [doc('initialize tofu with the S3 state backend, `just decrypt` first')]
