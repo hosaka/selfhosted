@@ -16,6 +16,5 @@ resource "incus_network" "ovn" {
 
   depends_on = [
     incus_server.ovn,
-    null_resource.ovn_gateway,
   ]
 }

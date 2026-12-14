@@ -85,11 +85,10 @@ variable "router" {
 # OVN network addresses, see environment.auto.tfvars.
 variable "ovn" {
   type = object({
-    subnet          = string
-    dhcp_range      = string
-    router          = string
-    central         = map(string)
-    gateway_chassis = list(string)
+    subnet     = string
+    dhcp_range = string
+    router     = string
+    central    = map(string)
   })
 
   validation {

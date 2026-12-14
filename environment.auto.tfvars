@@ -36,9 +36,6 @@ ovn = {
     node-2 = "10.10.0.242"
     node-3 = "10.10.0.243"
   }
-
-  # 2.5 GbE members, routed LAN traffic goes through the active gateway
-  gateway_chassis = ["node-1", "node-2", "node-3"]
 }
 
 # UPS monitor on node-1. directly on the LAN, so it can reach every node

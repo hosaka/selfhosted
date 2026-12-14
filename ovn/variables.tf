@@ -24,11 +24,6 @@ variable "seeds" {
   type = map(any)
 }
 
-# Members that can host the OVN routers' LAN side
-variable "gateway_chassis" {
-  type = list(string)
-}
-
 # Physical network the OVN router reaches the LAN through
 variable "uplink" {
   type = string

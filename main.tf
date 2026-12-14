@@ -66,17 +66,16 @@ import {
 
 # OVN central database, the control plane of the ovn network
 module "ovn" {
-  source          = "./ovn"
-  bootstrap       = var.bootstrap
-  versions        = var.versions.ovn
-  members         = local.members
-  seeds           = { for name in keys(local.members) : name => try(yamldecode(file("${path.root}/incus/${name}/services.yml")), {}) }
-  central         = var.ovn.central
-  gateway_chassis = var.ovn.gateway_chassis
-  uplink          = incus_network.lan.name
-  subnet          = var.ovn.subnet
-  dhcp_range      = var.ovn.dhcp_range
-  gateway         = var.router.gateway
+  source     = "./ovn"
+  bootstrap  = var.bootstrap
+  versions   = var.versions.ovn
+  members    = local.members
+  seeds      = { for name in keys(local.members) : name => try(yamldecode(file("${path.root}/incus/${name}/services.yml")), {}) }
+  central    = var.ovn.central
+  uplink     = incus_network.lan.name
+  subnet     = var.ovn.subnet
+  dhcp_range = var.ovn.dhcp_range
+  gateway    = var.router.gateway
   depends_on = [
     null_resource.post_networks,
     null_resource.post_storage_pools,

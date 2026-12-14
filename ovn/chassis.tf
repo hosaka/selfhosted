@@ -40,25 +40,3 @@ resource "null_resource" "ovn_chassis" {
 
   depends_on = [incus_instance.ovn_central]
 }
-
-# Uplink gateway candidates (ovn-chassis role), the OVN routers run on these members.
-# Without the role on any member, every member is a candidate.
-# Incus provider has no resource for member roles.
-resource "null_resource" "ovn_gateway" {
-  for_each = toset(var.gateway_chassis)
-
-  triggers = {
-    member = each.key
-  }
-
-  provisioner "local-exec" {
-    command = "incus cluster show ${self.triggers.member} | grep -qE '^ *- ovn-chassis$' || incus cluster role add ${self.triggers.member} ovn-chassis"
-  }
-
-  provisioner "local-exec" {
-    when    = destroy
-    command = "incus cluster role remove ${self.triggers.member} ovn-chassis"
-  }
-
-  depends_on = [null_resource.ovn_chassis]
-}
