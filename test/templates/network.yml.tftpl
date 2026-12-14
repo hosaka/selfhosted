@@ -1,0 +1,19 @@
+dns:
+  domain: ${domain}
+  hostname: ${hostname}
+  nameservers:
+    - ${gateway}
+time:
+  timezone: ${timezone}
+interfaces:
+  - name: uplink
+    hwaddr: ${hwaddr}
+    addresses:
+      - ${address}
+    routes:
+      - to: 0.0.0.0/0
+        via: ${gateway}
+    roles:
+      - management
+      - cluster
+      - instances

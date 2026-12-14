@@ -1,0 +1,39 @@
+timezone      = "${timezone}"
+public_domain = "${domain}"
+
+cluster = {
+  name   = "test"
+  uplink = "uplink"
+%{ for name, node in nodes ~}
+
+  ${name} = {
+    ipv4_address = "${node.address}"
+  }
+%{ endfor ~}
+}
+
+router = {
+  gateway = "${gateway}"
+}
+
+ovn = {
+  subnet     = "10.42.0.0/24"
+  dhcp_range = "10.42.0.200-10.42.0.250"
+
+  router = "${ovn_router}"
+  central = {
+%{ for name, address in ovn_central ~}
+    ${name} = "${address}"
+%{ endfor ~}
+  }
+
+  # the workstation has no route to the OVN subnet, the router has one in production
+  nat = true
+}
+
+ups = {
+  address = "10.20.0.250"
+  secondaries = {
+    tessier = "10.20.0.195"
+  }
+}
