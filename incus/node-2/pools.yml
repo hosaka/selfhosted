@@ -1,0 +1,5 @@
+# read by just bootstrap storage, not an IncusOS seed
+pools: []
+volumes:
+  - { pool: local, name: nas, use: incus }
+  - { pool: local, name: ssd, use: incus }
