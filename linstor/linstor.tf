@@ -36,9 +36,6 @@ resource "incus_instance" "linstor_controller" {
 
     "cloud-init.user-data"      = templatefile("${path.module}/user-data.yml.tftpl", { bootstrap = var.bootstrap })
     "cloud-init.network-config" = file("${path.module}/network-config.yml")
-
-    # Instructs which interface should be used for IP reporting. LAN in this case.
-    "user.access_interface" = "eth1"
   }
 
   device {
