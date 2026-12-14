@@ -67,6 +67,7 @@ import {
 # OVN central database, the control plane of the ovn network
 module "ovn" {
   source          = "./ovn"
+  bootstrap       = var.bootstrap
   versions        = var.versions.ovn
   members         = local.members
   seeds           = { for name in keys(local.members) : name => try(yamldecode(file("${path.root}/incus/${name}/services.yml")), {}) }

@@ -24,9 +24,9 @@ write_files:
         --db-sb-addr=${address} --db-sb-port=${southbound_port} --db-sb-create-insecure-remote=yes \
         --db-nb-cluster-local-addr=${address} \
         --db-sb-cluster-local-addr=${address} \
-%{ if first_address != "" ~}
-        --db-nb-cluster-remote-addr=${first_address} \
-        --db-sb-cluster-remote-addr=${first_address} \
+%{ if remote_address != "" ~}
+        --db-nb-cluster-remote-addr=${remote_address} \
+        --db-sb-cluster-remote-addr=${remote_address} \
 %{ endif ~}
         --ovn-northd-nb-db=${northbound} \
         --ovn-northd-sb-db=${southbound}"

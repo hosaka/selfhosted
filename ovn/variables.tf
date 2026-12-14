@@ -3,6 +3,12 @@ variable "versions" {
   type = map(string)
 }
 
+variable "bootstrap" {
+  description = "The first central member creates the OVN databases, only for a brand-new cluster."
+  type        = bool
+  default     = false
+}
+
 # LAN address of each central database member, keyed by the cluster member it runs on
 variable "central" {
   type = map(string)

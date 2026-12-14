@@ -8,15 +8,21 @@ locals {
     "node-1" = "02:3f:6a:2a:ae:9d"
     "node-2" = "02:f9:a4:24:31:c8"
     "node-3" = "02:c2:71:0a:f6:28"
+    "node-4" = "02:76:a0:cc:ae:9b"
   }
 
   central_names = { for member in keys(var.central) : member => "ovn-central-${trimprefix(member, "node-")}" }
 
-  # the first member creates the raft clusters, the others join through it
-  central_first = keys(var.central)[0]
+  # a member joins the raft clusters through another one, only the first member of a new cluster creates them
+  central_remote = {
+    for member in keys(var.central) : member => (
+      var.bootstrap && member == keys(var.central)[0] ? "" : var.central[[for other in keys(var.central) : other if other != member][0]]
+    )
+  }
 
-  northbound = join(",", [for address in values(var.central) : "tcp:${address}:${local.central_ports.northbound}"])
-  southbound = join(",", [for address in values(var.central) : "tcp:${address}:${local.central_ports.southbound}"])
+  # sorted, so they stay the same when a lost member's address moves to another member
+  northbound = join(",", [for address in sort(values(var.central)) : "tcp:${address}:${local.central_ports.northbound}"])
+  southbound = join(",", [for address in sort(values(var.central)) : "tcp:${address}:${local.central_ports.southbound}"])
 
   lan_gateway = split("/", var.gateway)[0]
   lan_prefix  = split("/", var.gateway)[1]
@@ -81,7 +87,7 @@ resource "incus_instance" "ovn_central" {
       zabbly_key      = chomp(file("${path.module}/zabbly.asc"))
       ovn_version     = var.versions.ovn
       address         = each.value
-      first_address   = each.key == local.central_first ? "" : var.central[local.central_first]
+      remote_address  = local.central_remote[each.key]
       northbound_port = local.central_ports.northbound
       southbound_port = local.central_ports.southbound
       northbound      = local.northbound
