@@ -89,6 +89,7 @@ variable "ovn" {
     dhcp_range = string
     router     = string
     central    = map(string)
+    nat        = optional(bool, false)
   })
 
   validation {

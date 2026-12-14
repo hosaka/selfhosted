@@ -39,6 +39,11 @@ variable "dhcp_range" {
   type = string
 }
 
+# Masquerade the subnet behind the router's LAN address, for a LAN without a route to the subnet
+variable "nat" {
+  type = bool
+}
+
 # LAN router with its prefix length, e.g. 10.10.0.1/24
 variable "gateway" {
   type = string

@@ -75,6 +75,7 @@ module "ovn" {
   uplink     = incus_network.lan.name
   subnet     = var.ovn.subnet
   dhcp_range = var.ovn.dhcp_range
+  nat        = var.ovn.nat
   gateway    = var.router.gateway
   depends_on = [
     null_resource.post_networks,

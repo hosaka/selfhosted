@@ -7,7 +7,7 @@ resource "incus_network" "ovn" {
   config = {
     network            = var.uplink
     "ipv4.address"     = "${cidrhost(var.subnet, 1)}/${split("/", var.subnet)[1]}"
-    "ipv4.nat"         = "false"
+    "ipv4.nat"         = tostring(var.nat)
     "ipv4.dhcp.ranges" = var.dhcp_range
     "ipv6.address"     = "none"
     # flood multicast like a plain switch, OVN's snooping needs a querier address Incus doesn't set
