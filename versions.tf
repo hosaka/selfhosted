@@ -23,7 +23,7 @@ terraform {
     lldap = {
       source = "tasansga/lldap"
       # renovate: datasource=github-releases depName=tasansga/terraform-provider-lldap extractVersion=^v(?<version>.+)$ versioning=hashicorp
-      version = "~>0.4.5"
+      version = "~> 0.5.0"
     }
 
     openwrt = {
