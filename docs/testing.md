@@ -1,5 +1,8 @@
 # Testing
 
+> [!WARNING]
+> This doc has been written by an LLM. Same goes for the test harness implementation itself.
+
 A throwaway copy of the cluster runs on four IncusOS VMs on the host Incus daemon. Everything lives in an Incus project of its own called `selfhosted-test`, on a `testlan` bridge (10.20.0.1/24) and a `selfhosted-test` storage pool. The recipes are in [test/test.just](../test/test.just) and run as `just test <recipe>`.
 
 The test cluster never runs from the checkout. Every recipe works in a staged copy of the repository in `test/out/root/`, made from the files git tracks or would track, with test addresses, dummy secrets and a local state on top. The production secrets, keys and state are never copied, so nothing a test run does can reach the real cluster.
