@@ -1,18 +1,16 @@
 locals {
-  members = [for key, node in var.cluster : node if key != "name"]
-
   # names below the public domain that the LAN resolves locally, add new ones here
   local_hosts = merge(
-    { for node in local.members : node.target => [node.ipv4_address] },
+    { for name, node in var.nodes : name => [node.address] },
     {
       # every member serves the cluster API, the incus client tries each address until one answers
-      (var.cluster.name) = local.members[*].ipv4_address
+      (var.cluster_name) = [for node in values(var.nodes) : node.address]
       "eth"              = [var.tessier_address]
     },
   )
 
   dhcp = templatefile("${path.module}/dhcp.tftpl", {
-    cluster         = var.cluster
+    nodes           = var.nodes
     tessier_address = var.tessier_address
     dns_overrides = merge(
       { for name, addresses in local.local_hosts : "${name}.${var.public_domain}" => addresses },

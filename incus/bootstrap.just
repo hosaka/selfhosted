@@ -67,27 +67,25 @@ flash image target:
     {{ sudo }} dd bs=4M if={{ image }} of={{ target }} status=progress oflag=sync
 
 [arg('yes', long='yes', value='true', help="Accept the nodes' certificates and join them without asking")]
-[doc('form the cluster from var.cluster once the nodes run IncusOS')]
+[doc('form the cluster from incus/node-*/ once the nodes run IncusOS')]
 cluster yes='false': (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    # the cluster name, the nodes' names and addresses from var.cluster, the console prints warnings before it
-    read -r name node1 ip1 node2 ip2 node3 ip3 node4 ip4 < <(
-      tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
-    join(" ", [
-      var.cluster.name,
-      var.cluster.node-1.target, var.cluster.node-1.ipv4_address,
-      var.cluster.node-2.target, var.cluster.node-2.ipv4_address,
-      var.cluster.node-3.target, var.cluster.node-3.ipv4_address,
-      var.cluster.node-4.target, var.cluster.node-4.ipv4_address,
-    ])
+    # the cluster name, then each node's name and address, the console prints warnings before them
+    read -ra fields < <(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
+    join(" ", concat([var.cluster.name], flatten([for name, node in local.nodes : [name, node.address]])))
     EOF
     ) || true
-    if [ -z "${ip4:-}" ]; then
-      error "couldn't read var.cluster, decrypt and init first"
+    if [ ${#fields[@]} -lt 3 ]; then
+      error "couldn't read the nodes, decrypt and init first"
     fi
+    name=${fields[0]} nodes=() addresses=()
+    for ((i = 1; i < ${#fields[@]}; i += 2)); do
+      nodes+=("${fields[i]}")
+      addresses+=("${fields[i + 1]}")
+    done
 
     yes={{ yes }}
     accept=()
@@ -95,24 +93,22 @@ cluster yes='false': (onpath 'incus') (onpath 'tofu')
     set -x
 
     # add individual nodes first
-    incus remote add "$node1" "$ip1" "${accept[@]}"
-    incus remote add "$node2" "$ip2" "${accept[@]}"
-    incus remote add "$node3" "$ip3" "${accept[@]}"
-    incus remote add "$node4" "$ip4" "${accept[@]}"
+    for i in "${!nodes[@]}"; do
+      incus remote add "${nodes[i]}" "${addresses[i]}" "${accept[@]}"
+    done
     # enable cluster and set it as default
-    incus config set "$node1": cluster.https_address="$ip1":8443
-    incus cluster enable "$node1": "$node1"
-    incus remote add "$name" "$ip1" "${accept[@]}"
+    incus config set "${nodes[0]}": cluster.https_address="${addresses[0]}":8443
+    incus cluster enable "${nodes[0]}": "${nodes[0]}"
+    incus remote add "$name" "${addresses[0]}" "${accept[@]}"
     incus remote switch "$name"
     # join the remaining nodes
-    {{ just }} bootstrap::_join node-2 "$yes"
-    {{ just }} bootstrap::_join node-3 "$yes"
-    {{ just }} bootstrap::_join node-4 "$yes"
+    for node in "${nodes[@]:1}"; do
+      {{ just }} bootstrap::_join "$node" "$yes"
+    done
     # remove individual nodes
-    incus remote remove "$node1"
-    incus remote remove "$node2"
-    incus remote remove "$node3"
-    incus remote remove "$node4"
+    for node in "${nodes[@]}"; do
+      incus remote remove "$node"
+    done
     {{ just }} bootstrap remote
 
 [arg('yes', long='yes', value='true', help="Create new pools without asking")]
@@ -433,15 +429,16 @@ _node node: (onpath 'tofu') (onpath 'jq')
     # the console prints warnings before the value
     info=$(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | jq -r . 2>/dev/null
     jsonencode({
-      cluster = var.cluster.name
-      member  = var.cluster["{{ node }}"].target
-      address = var.cluster["{{ node }}"].ipv4_address
-      config  = local.member_config[var.cluster["{{ node }}"].target]
+      cluster       = var.cluster.name
+      member        = local.nodes["{{ node }}"].name
+      address       = local.nodes["{{ node }}"].address
+      config        = local.member_config["{{ node }}"]
+      linstor_drive = local.nodes["{{ node }}"].linstor_drive
     })
     EOF
     ) || true
     if ! jq -e .member <<<"${info:-null}" >/dev/null; then
-      error "couldn't read {{ node }} from var.cluster, decrypt and init first"
+      error "couldn't read {{ node }}, it needs a directory in incus/, decrypt and init first"
     fi
     echo "$info"
 

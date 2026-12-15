@@ -54,33 +54,15 @@ config host
 	option ip '${tessier_address}'
 	option mac 'A8:A1:59:50:CA:6B'
 
+%{ for name, node in nodes ~}
 config host
-	option name '${cluster.node-1.target}'
-	option ip '${cluster.node-1.ipv4_address}'
+	option name '${name}'
+	option ip '${node.address}'
 	option leasetime 'infinite'
-	list mac '8C:A6:82:71:9C:6D'
-	list mac '00:2B:67:10:3E:EE'
-
-config host
-	option name '${cluster.node-2.target}'
-	option ip '${cluster.node-2.ipv4_address}'
-	option leasetime 'infinite'
-	list mac '8C:A6:82:71:9B:96'
-	list mac '00:2b:67:10:34:16'
-
-config host
-	option name '${cluster.node-3.target}'
-	option ip '${cluster.node-3.ipv4_address}'
-	option leasetime 'infinite'
-	list mac '8C:A6:82:71:9B:9A'
-	list mac '98:fa:9b:9d:77:65'
-
-config host
-	option name '${cluster.node-4.target}'
-	option ip '${cluster.node-4.ipv4_address}'
-	list mac 'D8:5E:D3:FC:77:70'
-	option leasetime 'infinite'
-
+%{ for mac in node.macs ~}
+	list mac '${upper(mac)}'
+%{ endfor }
+%{ endfor ~}
 config host
 	option name 'linstor-controller'
 	option ip '10.10.0.173'

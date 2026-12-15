@@ -35,44 +35,8 @@ variable "dns" {
 variable "cluster" {
   type = object({
     name = optional(string, "cluster")
-
-    uplink = string
-
-    node-1 = object({
-      target       = optional(string, "node-1")
-      ipv4_address = string
-    })
-    node-2 = object({
-      target       = optional(string, "node-2")
-      ipv4_address = string
-    })
-    node-3 = object({
-      target       = optional(string, "node-3")
-      ipv4_address = string
-    })
-    node-4 = object({
-      target       = optional(string, "node-4")
-      ipv4_address = string
-    })
   })
-
-  validation {
-    condition = alltrue([
-      for v in [var.cluster.name, var.cluster.uplink, var.cluster.node-1.target, var.cluster.node-2.target, var.cluster.node-3.target, var.cluster.node-4.target] :
-      trimspace(v) != ""
-    ])
-    error_message = "Cluster name, uplink and node targets must not be empty."
-  }
-
-  validation {
-    condition = length(distinct([
-      var.cluster.node-1.target,
-      var.cluster.node-2.target,
-      var.cluster.node-3.target,
-      var.cluster.node-4.target,
-    ])) == 4
-    error_message = "Each cluster node must have a distinct target."
-  }
+  default = {}
 }
 
 # OpenWrt router, the LAN gateway and DNS server, see environment.auto.tfvars.

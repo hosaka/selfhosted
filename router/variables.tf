@@ -3,27 +3,16 @@ variable "gateway" {
   type = string
 }
 
-# Every member gets a static lease and a DNS record, the cluster name resolves to all of them
-variable "cluster" {
-  type = object({
-    name = string
-    node-1 = object({
-      target       = string
-      ipv4_address = string
-    })
-    node-2 = object({
-      target       = string
-      ipv4_address = string
-    })
-    node-3 = object({
-      target       = string
-      ipv4_address = string
-    })
-    node-4 = object({
-      target       = string
-      ipv4_address = string
-    })
-  })
+variable "cluster_name" {
+  type = string
+}
+
+# Every node gets a static lease and a DNS record, the cluster name resolves to all of them
+variable "nodes" {
+  type = map(object({
+    address = string
+    macs    = list(string)
+  }))
 }
 
 # The OVN subnet is routed to the OVN router's LAN address

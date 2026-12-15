@@ -25,14 +25,14 @@ locals {
   imported_members = var.bootstrap ? toset([]) : toset(keys(local.members))
 
   # also read by incus/os.just
-  linstor_target = var.cluster.node-1.target
+  linstor_target = local.nodes.node-1.name
 
   # where proxied requests come from, Caddy is on the OVN network
   trusted_proxies = [var.ovn.subnet]
 
   # cluster members that forward NetBird traffic to the LAN
   routing_peers = [
-    var.cluster.node-3,
+    local.nodes.node-3,
   ]
 
   # auth OIDC clients, their policies and LDAP groups
@@ -97,7 +97,8 @@ module "ovn" {
 module "router" {
   source          = "./router"
   gateway         = var.router.gateway
-  cluster         = var.cluster
+  cluster_name    = var.cluster.name
+  nodes           = local.nodes
   ovn             = var.ovn
   public_domain   = var.public_domain
   caddy_address   = var.addresses.ingress.caddy.ipv4
@@ -128,11 +129,11 @@ module "ups" {
   source              = "./ups"
   versions            = var.versions.ups
   addresses           = local.ovn_addresses.ups
-  target              = var.cluster.node-1.target
+  target              = local.nodes.node-1.name
   address             = var.ups.address
   gateway             = var.router.gateway
   public_domain       = var.public_domain
-  cluster_address     = local.members[var.cluster.node-1.target].address
+  cluster_address     = local.members[local.nodes.node-1.name].address
   cluster_certificate = file("${path.root}/incus/cluster.crt")
   secondaries         = var.ups.secondaries
   secrets             = var.secrets.ups
@@ -148,11 +149,11 @@ module "ingress" {
   addresses     = local.ovn_addresses.ingress
   secrets       = var.secrets.ingress
   desec_token   = module.dns.caddy_token
-  target        = var.cluster.node-3.target
+  target        = local.nodes.node-3.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
-  routing_peers = [for node in local.routing_peers : node.ipv4_address]
+  routing_peers = [for node in local.routing_peers : node.address]
   depends_on    = [null_resource.post_server, module.linstor]
 
   services = [
@@ -194,9 +195,9 @@ module "backups" {
   versions            = var.versions.backups
   addresses           = local.ovn_addresses.backups
   secrets             = var.secrets.backups
-  target              = var.cluster.node-4.target
+  target              = local.nodes.node-4.name
   restic_pool         = incus_storage_pool.nas.name
-  cluster_address     = local.members[var.cluster.node-4.target].address
+  cluster_address     = local.members[local.nodes.node-4.name].address
   cluster_certificate = file("${path.root}/incus/cluster.crt")
   gotify_address      = module.notify.gotify_address
   public_domain       = var.public_domain
@@ -257,7 +258,7 @@ module "auth" {
   addresses     = local.ovn_addresses.auth
   secrets       = var.secrets.auth
   services      = local.auth_services
-  target        = var.cluster.node-3.target
+  target        = local.nodes.node-3.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -283,7 +284,7 @@ module "atuin" {
   versions      = var.versions.atuin
   addresses     = local.ovn_addresses.atuin
   secrets       = var.secrets.atuin
-  target        = var.cluster.node-1.target
+  target        = local.nodes.node-1.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -295,7 +296,7 @@ module "forgejo" {
   versions        = var.versions.forgejo
   addresses       = local.ovn_addresses.forgejo
   secrets         = var.secrets.forgejo
-  target          = var.cluster.node-1.target
+  target          = local.nodes.node-1.name
   snapshots       = local.daily_snapshot
   public_domain   = var.public_domain
   timezone        = var.timezone
@@ -307,7 +308,7 @@ module "home" {
   source        = "./home"
   versions      = var.versions.home
   addresses     = local.ovn_addresses.home
-  target        = var.cluster.node-3.target
+  target        = local.nodes.node-3.name
   public_domain = var.public_domain
   timezone      = var.timezone
 
@@ -331,7 +332,7 @@ module "home" {
 #   source         = "./homeassistant"
 #   versions       = var.versions.homeassistant
 #   addresses      = local.ovn_addresses.homeassistant
-#   target         = var.cluster.node-1.target
+#   target         = local.nodes.node-1.name
 #   snapshots      = local.daily_snapshot
 #   public_domain = var.public_domain
 #   timezone       = var.timezone
@@ -343,7 +344,7 @@ module "immich" {
   versions       = var.versions.immich
   addresses      = local.ovn_addresses.immich
   secrets        = var.secrets.immich
-  target         = var.cluster.node-4.target
+  target         = local.nodes.node-4.name
   snapshots      = local.daily_snapshot
   storage_pool   = incus_storage_volume.immich.pool
   storage_source = incus_storage_volume.immich.name
@@ -358,7 +359,7 @@ module "jellyfin" {
   versions      = var.versions.jellyfin
   addresses     = local.ovn_addresses.jellyfin
   secrets       = var.secrets.jellyfin
-  target        = var.cluster.node-4.target
+  target        = local.nodes.node-4.name
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool
   media_source  = incus_storage_volume.media.name
@@ -372,7 +373,7 @@ module "kavita" {
   versions      = var.versions.kavita
   addresses     = local.ovn_addresses.kavita
   secrets       = var.secrets.kavita
-  target        = var.cluster.node-4.target
+  target        = local.nodes.node-4.name
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool
   media_source  = incus_storage_volume.media.name
@@ -387,35 +388,12 @@ module "metrics" {
   addresses     = local.ovn_addresses.metrics
   secrets       = var.secrets.metrics
   members       = local.members
-  target        = var.cluster.node-2.target
+  target        = local.nodes.node-2.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
   # `incus query /os/1.0/system/storage?target=<member>` lists the drives
-  smart_devices = {
-    (var.cluster.node-1.target) = [
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_305F70ONF6B1",
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_50MF3DS2F6C1",
-    ]
-    (var.cluster.node-2.target) = [
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_305F70CWF6B1",
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_50MF34WKF6C1",
-    ]
-    (var.cluster.node-3.target) = [
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_305F70EIF6B1",
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_50QFA01HF6C1",
-    ]
-    (var.cluster.node-4.target) = [
-      "/dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_50MF386PF6C1",
-      "/dev/disk/by-id/ata-KINGSTON_SQ500S37240G_50026B7784A8E6B0",
-      "/dev/disk/by-id/ata-KINGSTON_SQ500S37240G_50026B7784D51AD1",
-      "/dev/disk/by-id/ata-WDC_WD80EFAX-68KNBN0_VAKD8J6L",
-      "/dev/disk/by-id/ata-WDC_WD80EFAX-68KNBN0_VAKEE7RL",
-      "/dev/disk/by-id/ata-WDC_WD80EFAX-68KNBN0_VDGBKXND",
-      "/dev/disk/by-id/ata-WDC_WD80EFAX-68KNBN0_VDGLA6GD",
-      "/dev/disk/by-id/ata-WDC_WD80EFAX-68KNBN0_VDJ0YV7K",
-    ]
-  }
+  smart_devices             = { for name in keys(local.members) : name => local.nodes[name].drives }
   linstor_address           = module.linstor.linstor_api_address
   caddy_address             = module.ingress.caddy_metrics_address
   frps_address              = module.ingress.frps_metrics_address
@@ -465,7 +443,7 @@ module "navidrome" {
   source        = "./navidrome"
   versions      = var.versions.navidrome
   addresses     = local.ovn_addresses.navidrome
-  target        = var.cluster.node-4.target
+  target        = local.nodes.node-4.name
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool
   media_source  = incus_storage_volume.media.name
@@ -477,7 +455,7 @@ module "netbird" {
   source          = "./netbird"
   versions        = var.versions.netbird
   addresses       = local.ovn_addresses.netbird
-  target          = var.cluster.node-3.target
+  target          = local.nodes.node-3.name
   snapshots       = local.daily_snapshot
   public_domain   = var.public_domain
   trusted_proxies = local.trusted_proxies
@@ -489,7 +467,7 @@ module "notify" {
   versions      = var.versions.notify
   addresses     = local.ovn_addresses.notify
   secrets       = var.secrets.notify
-  target        = var.cluster.node-2.target
+  target        = local.nodes.node-2.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -501,7 +479,7 @@ module "opencloud" {
   versions       = var.versions.opencloud
   addresses      = local.ovn_addresses.opencloud
   secrets        = var.secrets.opencloud
-  target         = var.cluster.node-4.target
+  target         = local.nodes.node-4.name
   snapshots      = local.daily_snapshot
   storage_pool   = incus_storage_volume.opencloud.pool
   storage_source = incus_storage_volume.opencloud.name
@@ -514,7 +492,7 @@ module "paperless" {
   versions      = var.versions.paperless
   addresses     = local.ovn_addresses.paperless
   secrets       = var.secrets.paperless
-  target        = var.cluster.node-3.target
+  target        = local.nodes.node-3.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -527,7 +505,7 @@ module "qbittorrent" {
   addresses         = local.ovn_addresses.qbittorrent
   lan_network       = cidrsubnet(var.router.gateway, 0, 0)
   secrets           = var.secrets.qbittorrent
-  target            = var.cluster.node-4.target
+  target            = local.nodes.node-4.name
   snapshots         = local.daily_snapshot
   media_pool        = incus_storage_volume.media.pool
   media_source      = incus_storage_volume.media.name
@@ -543,7 +521,7 @@ module "romm" {
   versions        = var.versions.romm
   addresses       = local.ovn_addresses.romm
   secrets         = var.secrets.romm
-  target          = var.cluster.node-4.target
+  target          = local.nodes.node-4.name
   snapshots       = local.daily_snapshot
   media_pool      = incus_storage_volume.media.pool
   media_source    = incus_storage_volume.media.name
@@ -558,7 +536,7 @@ module "sabnzbd" {
   source            = "./sabnzbd"
   versions          = var.versions.sabnzbd
   addresses         = local.ovn_addresses.sabnzbd
-  target            = var.cluster.node-4.target
+  target            = local.nodes.node-4.name
   snapshots         = local.daily_snapshot
   media_pool        = incus_storage_volume.media.pool
   media_source      = incus_storage_volume.media.name
@@ -574,7 +552,7 @@ module "searxng" {
   versions        = var.versions.searxng
   addresses       = local.ovn_addresses.searxng
   secrets         = var.secrets.searxng
-  target          = var.cluster.node-1.target
+  target          = local.nodes.node-1.name
   public_domain   = var.public_domain
   trusted_proxies = local.trusted_proxies
   depends_on      = [null_resource.post_server, module.linstor]
@@ -586,7 +564,7 @@ module "servarr" {
   addresses     = local.ovn_addresses.servarr
   proxy_address = local.ovn_addresses.ingress.caddy.ipv4
   secrets       = var.secrets.servarr
-  target        = var.cluster.node-4.target
+  target        = local.nodes.node-4.name
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool
   media_source  = incus_storage_volume.media.name
@@ -600,7 +578,7 @@ module "silverbullet" {
   versions      = var.versions.silverbullet
   addresses     = local.ovn_addresses.silverbullet
   secrets       = var.secrets.silverbullet
-  target        = var.cluster.node-2.target
+  target        = local.nodes.node-2.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   depends_on    = [null_resource.post_server, module.linstor]
@@ -611,7 +589,7 @@ module "slskd" {
   versions          = var.versions.slskd
   addresses         = local.ovn_addresses.slskd
   secrets           = var.secrets.slskd
-  target            = var.cluster.node-4.target
+  target            = local.nodes.node-4.name
   snapshots         = local.daily_snapshot
   media_pool        = incus_storage_volume.media.pool
   media_source      = incus_storage_volume.media.name
@@ -625,7 +603,7 @@ module "snikket" {
   source        = "./snikket"
   versions      = var.versions.snikket
   addresses     = local.ovn_addresses.snikket
-  target        = var.cluster.node-2.target
+  target        = local.nodes.node-2.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   caddy_address = var.addresses.ingress.caddy.ipv4
@@ -638,7 +616,7 @@ module "syncstorage" {
   versions      = var.versions.syncstorage
   addresses     = local.ovn_addresses.syncstorage
   secrets       = var.secrets.syncstorage
-  target        = var.cluster.node-1.target
+  target        = local.nodes.node-1.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -650,7 +628,7 @@ module "vaultwarden" {
   versions      = var.versions.vaultwarden
   addresses     = local.ovn_addresses.vaultwarden
   secrets       = var.secrets.vaultwarden
-  target        = var.cluster.node-3.target
+  target        = local.nodes.node-3.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -661,7 +639,7 @@ module "voidrepo" {
   source         = "./voidrepo"
   versions       = var.versions.voidrepo
   addresses      = local.ovn_addresses.voidrepo
-  target         = var.cluster.node-4.target
+  target         = local.nodes.node-4.name
   storage_pool   = incus_storage_volume.voidrepo.pool
   storage_source = incus_storage_volume.voidrepo.name
   public_domain  = var.public_domain
@@ -673,7 +651,7 @@ module "vpn" {
   secrets        = var.secrets.netbird
   public_domain  = var.public_domain
   management_url = module.netbird.url
-  routing_peers  = [for node in local.routing_peers : node.target]
+  routing_peers  = [for node in local.routing_peers : node.name]
   caddy_address  = var.addresses.ingress.caddy.ipv4
   gateway        = var.router.gateway
   match_domains  = [var.public_domain]
@@ -684,7 +662,7 @@ module "wakapi" {
   versions      = var.versions.wakapi
   addresses     = local.ovn_addresses.wakapi
   secrets       = var.secrets.wakapi
-  target        = var.cluster.node-2.target
+  target        = local.nodes.node-2.name
   snapshots     = local.daily_snapshot
   public_domain = var.public_domain
   timezone      = var.timezone
@@ -695,7 +673,7 @@ module "website" {
   source          = "./website"
   versions        = var.versions.website
   addresses       = local.ovn_addresses.website
-  target          = var.cluster.node-2.target
+  target          = local.nodes.node-2.name
   public_domain   = var.public_domain
   public_prefix   = "/alex"
   forgejo_address = module.forgejo.forgejo_address
@@ -707,7 +685,7 @@ module "whoami" {
   source        = "./whoami"
   versions      = var.versions.whoami
   addresses     = local.ovn_addresses.whoami
-  target        = var.cluster.node-1.target
+  target        = local.nodes.node-1.name
   public_domain = var.public_domain
   depends_on    = [null_resource.post_server]
 }
