@@ -4,8 +4,13 @@ import '../common.just'
 
 just := just_executable() + ' --justfile ' + quote(justfile())
 
-# members whose spare drive goes into LINSTOR, the others run diskless satellites
-linstor_nodes := 'node-1 node-2 node-3'
+# what's wrong with the LINSTOR drive a node.yml names, given the node's IncusOS storage, nothing when it's free
+linstor_drive_problem := '''
+  (.state.drives | map(select(.id == $drive)) | first) as $found
+  | if $found == null then "\($drive) from node.yml is missing"
+    elif $found.boot then "\($drive) from node.yml is the boot drive"
+    elif ($found.member_pool // "") != "" then "\($drive) from node.yml is in pool \($found.member_pool)"
+    else empty end'''
 
 set working-directory := '..'
 
@@ -206,8 +211,15 @@ linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq')
     set -euo pipefail
     {{ logger }}
 
-    NODES=({{ linstor_nodes }})
-    {{ just }} bootstrap::_linstor-drives {{ yes }} {{ linstor_nodes }}
+    # the nodes whose node.yml names a LINSTOR drive, the others run diskless satellites
+    read -ra NODES < <(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
+    join(" ", [for name, node in local.nodes : name if node.linstor_drive != null])
+    EOF
+    ) || true
+    if [ ${#NODES[@]} -eq 0 ]; then
+      error "couldn't read the nodes with a linstor_drive, decrypt and init first"
+    fi
+    {{ just }} bootstrap::_linstor-drives {{ yes }} "${NODES[@]}"
 
     # every member runs a satellite, the ones without a drive for diskless volumes
     mapfile -t members < <(incus cluster list -f csv -c n)
@@ -219,7 +231,7 @@ linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq')
 
     # the controller has to run the satellites' LINSTOR version, which the pin keeps through reboots
     tofu apply -auto-approve -var bootstrap=true -target=null_resource.os_linstor_pin
-    version=$({{ just }} os::_staged node-1)
+    version=$({{ just }} os::_staged "${members[0]}")
     tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
       -target=module.linstor.null_resource.post_linstor_controller
 
@@ -241,6 +253,7 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
 
     info=$({{ just }} bootstrap::_node {{ node }})
     cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") address=$(jq -r .address <<<"$info")
+    linstor_drive=$(jq -r '.linstor_drive // empty' <<<"$info")
     yes={{ yes }}
     controller() { incus exec "$cluster:linstor-controller" -- "$@"; }
 
@@ -264,11 +277,16 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
       fi
 
       # Incus creates a missing dataset for a pool's source, but not the zpool it sits on
-      have=$(incus query "$member:/os/1.0/system/storage" | jq -c '[.config.pools[]?.name]')
+      storage=$(incus query "$member:/os/1.0/system/storage")
+      have=$(jq -c '[.config.pools[]?.name]' <<<"$storage")
       missing=$(jq -r --argjson have "$have" '[.config["storage-pool"][].source | select(contains("/"))
         | split("/")[0] | select(. as $p | $have | index($p) | not)] | unique | join(", ")' <<<"$info")
       if [ -n "$missing" ]; then
         error "$member has no $missing zpool, which its storage pools need, create or import it on $member first"
+      fi
+      if [ -n "$linstor_drive" ] && ! jq -e '.config.pools[]? | select(.name == "nvme")' <<<"$storage" >/dev/null; then
+        problem=$(jq -r --arg drive "$linstor_drive" {{ quote(linstor_drive_problem) }} <<<"$storage")
+        if [ -n "$problem" ]; then error "$member: $problem"; fi
       fi
 
       # a fresh install runs the newest stable IncusOS, and a join needs the same Incus and LINSTOR everywhere
@@ -311,7 +329,7 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
       {{ just }} bootstrap::_join {{ node }} true
     fi
 
-    if [[ " {{ linstor_nodes }} " == *" $member "* ]]; then
+    if [ -n "$linstor_drive" ]; then
       {{ just }} bootstrap::_linstor-drives "$yes" "$member"
       if ! controller linstor -m --output-version v1 storage-pool list |
         jq -e --arg m "$member" '.[0] | any(.node_name == $m and .storage_pool_name == "nvme")' >/dev/null; then
@@ -344,7 +362,7 @@ remote: (onpath 'incus') (onpath 'tofu')
     success "the $name remote now uses ${urls[*]}"
 
 # give each member that has no nvme pool yet its spare drive as the LINSTOR nvme pool
-_linstor-drives yes +members: (onpath 'incus') (onpath 'yq') (onpath 'jq')
+_linstor-drives yes +members: (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -352,41 +370,30 @@ _linstor-drives yes +members: (onpath 'incus') (onpath 'yq') (onpath 'jq')
     NODES=({{ members }})
     yes={{ yes }}
 
+    # the console prints warnings before the value
+    named=$(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | jq -r . 2>/dev/null
+    jsonencode({ for name, node in local.nodes : name => node.linstor_drive })
+    EOF
+    ) || true
+    if ! jq -e 'length > 0' <<<"${named:-null}" >/dev/null 2>&1; then
+      error "couldn't read the nodes' linstor_drive, decrypt and init first"
+    fi
+
     declare -A disks
 
     for node in "${NODES[@]}"; do
-      show=$(incus admin os system storage show --target "$node")
+      drive=$(jq -r --arg node "$node" '.[$node] // empty' <<<"$named")
+      if [ -z "$drive" ]; then error "incus/$node/node.yml names no linstor_drive"; fi
+      show=$(incus admin os system storage show --target "$node" | yq -o=json)
 
-      if echo "$show" | yq -e '.config.pools[] | select(.name == "nvme")' >/dev/null 2>&1; then
+      if jq -e '.config.pools[]? | select(.name == "nvme")' <<<"$show" >/dev/null; then
         info "$node: nvme pool already exists, skipping"
         continue
       fi
 
-      mapfile -t free < <(echo "$show" | yq -r '
-        .state.drives[]
-        | select((.member_pool // "") == "")
-        | select(.boot != true)
-        | .id')
-
-      case ${#free[@]} in
-        0)
-          error "$node: no unallocated drives"
-          ;;
-        1)
-          disks[$node]="${free[0]}"
-          ;;
-        *)
-          header "$node:"
-          printf '%s\n' "${free[@]}" | nl -w2 -s') '
-          while :; do
-            read -rp "select drive for $node [1-${#free[@]}]: " n
-            if [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#free[@]} )); then
-              disks[$node]="${free[$((n-1))]}"
-              break
-            fi
-          done
-          ;;
-      esac
+      problem=$(jq -r --arg drive "$drive" {{ quote(linstor_drive_problem) }} <<<"$show")
+      if [ -n "$problem" ]; then error "$node: $problem"; fi
+      disks[$node]=$drive
     done
 
     if [ -n "${disks[*]:-}" ]; then
