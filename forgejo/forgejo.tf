@@ -65,7 +65,7 @@ resource "incus_storage_volume" "forgejo_data" {
   pool = "linstor"
 
   config = merge({
-    "size"        = "24GiB"
+    "size"        = "64GiB"
     "initial.uid" = "1000"
     "initial.gid" = "1000"
   }, var.snapshots)
@@ -264,7 +264,8 @@ output "backups" {
     forgejo = {
       volumes = {
         (incus_storage_volume.forgejo_data.name) = {
-          excludes = ["repo-archive"]
+          excludes    = ["repo-archive"]
+          excludes_s3 = ["packages", "git/repositories/github", "git/repositories/codeberg"]
         }
         (incus_storage_volume.forgejo_db.name) = {}
       }

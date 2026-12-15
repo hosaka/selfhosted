@@ -46,8 +46,9 @@ variable "gotify_address" {
 # What to back up per application. These go to nas and an s3 repo.
 variable "sources" {
   type = map(object({
-    volumes = optional(map(object({         # LINSTOR volumes, cloned from a snapshot and mounted read-only
-      excludes = optional(list(string), []) # paths are relative to the volume
+    volumes = optional(map(object({            # LINSTOR volumes, cloned from a snapshot and mounted read-only
+      excludes    = optional(list(string), []) # paths are relative to the volume
+      excludes_s3 = optional(list(string), []) # on top of excludes for the s3 repo, relative to the volume
     })), {})
     databases           = optional(list(string), []) # Postgres instances, dumped with pg_dumpall
     linstor_controllers = optional(list(string), []) # LINSTOR controllers, their database exported with linstor controller export-db

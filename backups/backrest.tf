@@ -63,6 +63,9 @@ locals {
       excludes = concat(local.excludes, flatten([
         for v, c in s.volumes : [for e in c.excludes : "${local.apps_path}/${v}/${e}"]
       ]))
+      excludes_s3 = flatten([
+        for v, c in s.volumes : [for e in c.excludes_s3 : "${local.apps_path}/${v}/${e}"]
+      ])
       hooks = concat(
         length(s.databases) > 0 ? [{
           conditions    = ["CONDITION_SNAPSHOT_START"]
@@ -134,7 +137,7 @@ locals {
             id        = "${app}-${repo}"
             repo      = repo
             paths     = p.paths
-            excludes  = p.excludes
+            excludes  = repo == "s3" ? concat(p.excludes, p.excludes_s3) : p.excludes
             schedule  = { cron = r.schedule }
             retention = r.retention
             hooks     = p.hooks
