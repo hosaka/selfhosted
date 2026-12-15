@@ -79,7 +79,7 @@ just decrypt
 just init
 ```
 
-Create an Incus cluster with nodes 1..3, their names and addresses come from `cluster` in [environment.auto.tfvars](environment.auto.tfvars) (when prompted for "member name to identify this server" use `node-2` and `node-3` respectively). For more details see the [IncusOS Docs](https://linuxcontainers.org/incus-os/docs/main/tutorials/incus-cluster/).
+Create an Incus cluster with nodes 1..4, their names and addresses come from `cluster` in [environment.auto.tfvars](environment.auto.tfvars). For more details see the [IncusOS Docs](https://linuxcontainers.org/incus-os/docs/main/tutorials/incus-cluster/).
 ```bash
 just bootstrap cluster
 ```
