@@ -60,7 +60,7 @@ If the shutdown itself stops half-way after the apps are stopped, running `just 
 > [!WARNING]
 > This section has been written by an LLM.
 
-This has been rehearsed in the [test harness](testing.md), losing node-1, rebuilding it and then losing node-4, but not on the cluster itself.
+This has been rehearsed in the [test harness](testing.md), losing node-1 and rebuilding it, by hand and then with `just bootstrap join`, and losing node-4, but not on the cluster itself.
 
 A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because it lists every node. tofu can't plan until the node is back or has left the cluster.
 
@@ -120,29 +120,16 @@ Two things on node-1 need more than a new `target`:
 
 ### Rebuilding a Node
 
-A rebuilt node keeps its name and address, they come from its seed in `incus/node-n/`.
+A rebuilt node keeps its name and address, they come from its seed in `incus/node-n/` and from `cluster` in [environment.auto.tfvars](../environment.auto.tfvars).
 
 1. Build its image with `just bootstrap image node-n` and install it as in [Setup](../README.md#setup).
-2. Add it as a temporary remote, enable its `linstor` service (set `.config.enabled` to `true` in the editor) and point it at the controller:
+2. Join it to the cluster:
    ```bash
-   incus remote add node-n <node address>
-   incus remote switch node-n
-   incus admin os service edit linstor
-   incus config set storage.linstor.controller_connection http://<linstor-controller address>:3370
+   just bootstrap join node-n
    ```
-3. Register it as a satellite on the controller:
-   ```bash
-   incus exec cluster:linstor-controller -- linstor node create node-n <node address> --node-type satellite
-   ```
-4. Join the cluster. Give `node-n` as the member name, the prompt offers the node's full domain name, which LINSTOR doesn't know as a satellite. Answer the other prompts with what the other nodes have, `incus storage show cluster:<pool> --target node-2` and `incus network show cluster:lan --target node-2` list it. Then go back to the cluster remote:
-   ```bash
-   incus cluster join cluster: node-n:
-   incus remote switch cluster
-   incus remote remove node-n
-   ```
-   A join that fails leaves the node's certificate trusted under the name it tried, which makes the next attempt fail too. Find it with `incus config trust list cluster:` and remove it with `incus config trust remove cluster:<fingerprint>` first.
-5. Run a plain `tofu apply`, it imports the node's entries in the per-node pools and networks. Not `just bootstrap server`, which turns the imports off.
-6. The node is a LINSTOR satellite without a disk now. To give it one, do for it what `just bootstrap linstor` does: wipe the drive, `zpool create` refuses it while it still carries the old `nvme` pool, create the `nvme` pool and its `linstor` volume, then `linstor storage-pool create zfsthin node-n nvme nvme/linstor` on the controller. Then bring the `linstor` volumes back to three replicas:
-   ```bash
-   incus exec linstor-controller -- linstor resource-group adjust linstor
-   ```
+   This registers it as a LINSTOR satellite, joins it with the pool and network answers from the tofu config, gives it its `nvme` drive in LINSTOR if it's one of the nodes that have one (it asks before wiping the drive), brings the `linstor` volumes back to three replicas and adds the node to the `cluster` remote. A join that failed halfway leaves the node's certificate trusted, the recipe removes it, so running it again is fine.
+3. Run a plain `tofu apply`, it imports the node's entries in the per-node pools and networks. Not `just bootstrap server`, which turns the imports off.
+
+A fresh install runs the newest stable IncusOS, and Incus and LINSTOR only join members of the same version. When the cluster is behind, the join stops before changing anything and says so. Roll the cluster forward first as in [Updating](#updating), the members reboot one at a time while the `linstor` volumes have two replicas.
+
+node-4's `nas` and `ssd` pools sit on its own drives. After a reinstall IncusOS doesn't import them, and the join stops until they exist on the node again.
