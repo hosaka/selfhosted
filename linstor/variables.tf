@@ -12,6 +12,11 @@ variable "members" {
   type = map(any)
 }
 
+variable "member_config" {
+  description = "Each member's config of the linstor pool."
+  type        = map(map(string))
+}
+
 variable "controller_version" {
   description = "LINSTOR version the controller installs instead of the newest, the satellites' own. Only for a brand-new cluster."
   type        = string

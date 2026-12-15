@@ -1,22 +1,29 @@
 locals {
-  nas_sources = {
-    for m in keys(local.members) : m => (m == "node-4" ? "nas/incus" : "local/nas")
-  }
-  ssd_sources = {
-    for m in keys(local.members) : m => (m == "node-4" ? "ssd/incus" : "local/ssd")
+  # every node's per-member pool and network config, members or not, shaped like the cluster's member_config,
+  # just bootstrap join answers with it
+  member_config = {
+    for node in ["node-1", "node-2", "node-3", "node-4"] : var.cluster[node].target => {
+      network = {
+        lan = { parent = var.cluster.uplink }
+      }
+      storage-pool = {
+        local   = { source = "local/incus" }
+        nas     = { source = node == "node-4" ? "nas/incus" : "local/nas" }
+        ssd     = { source = node == "node-4" ? "ssd/incus" : "local/ssd" }
+        linstor = { source = "linstor" }
+      }
+    }
   }
 }
 
 resource "incus_storage_pool" "nas_per_node" {
-  for_each = local.nas_sources
+  for_each = { for m in keys(local.members) : m => local.member_config[m].storage-pool.nas }
 
   name   = "nas"
   driver = "zfs"
   target = each.key
 
-  config = {
-    "source" = each.value
-  }
+  config = each.value
 
   lifecycle {
     ignore_changes = [
@@ -46,15 +53,13 @@ resource "incus_storage_pool" "nas" {
 }
 
 resource "incus_storage_pool" "ssd_per_node" {
-  for_each = local.ssd_sources
+  for_each = { for m in keys(local.members) : m => local.member_config[m].storage-pool.ssd }
 
   name   = "ssd"
   driver = "zfs"
   target = each.key
 
-  config = {
-    "source" = each.value
-  }
+  config = each.value
 
   lifecycle {
     ignore_changes = [
@@ -84,15 +89,13 @@ resource "incus_storage_pool" "ssd" {
 }
 
 resource "incus_storage_pool" "local_per_node" {
-  for_each = local.members
+  for_each = { for m in keys(local.members) : m => local.member_config[m].storage-pool.local }
 
   name   = "local"
   driver = "zfs"
   target = each.key
 
-  config = {
-    "source" = "local/incus"
-  }
+  config = each.value
 
   lifecycle {
     ignore_changes = [

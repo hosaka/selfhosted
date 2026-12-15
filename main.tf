@@ -54,6 +54,7 @@ module "linstor" {
   bootstrap = var.bootstrap
   members   = local.members
 
+  member_config      = { for m in keys(local.members) : m => local.member_config[m].storage-pool.linstor }
   controller_version = var.linstor_controller_version
   depends_on         = [null_resource.post_server]
 }
@@ -313,7 +314,7 @@ module "home" {
   }
 
   forward_auth = module.auth.authelia_address
-  storage      = { sources = [for m, source in local.nas_sources : m if source == "nas/incus"] }
+  storage      = { sources = [for m in keys(local.members) : m if local.member_config[m].storage-pool.nas.source == "nas/incus"] }
   backups      = { repository = "s3", schedule = module.backups.schedules.s3 }
   depends_on   = [null_resource.post_server]
 }

@@ -33,15 +33,13 @@ locals {
 }
 
 resource "incus_network" "lan_per_node" {
-  for_each = local.members
+  for_each = { for m in keys(local.members) : m => local.member_config[m].network.lan }
 
   name   = "lan"
   type   = "physical"
   target = each.key
 
-  config = {
-    parent = var.cluster.uplink
-  }
+  config = each.value
 }
 
 import {

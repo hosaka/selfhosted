@@ -73,14 +73,12 @@ resource "null_resource" "post_linstor_controller" {
 
 # Create the storage pool on Incus using Linstor.
 resource "incus_storage_pool" "linstor_per_node" {
-  for_each = { for k, v in var.members : k => v }
+  for_each = var.member_config
   name     = "linstor"
   driver   = "linstor"
   target   = each.key
 
-  config = {
-    "source" = "linstor"
-  }
+  config = each.value
 
   lifecycle {
     ignore_changes = [
