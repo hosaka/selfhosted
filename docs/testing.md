@@ -37,7 +37,7 @@ Open a shell in the staged copy, where `incus`, `tofu` and `just` talk to the te
 just test shell
 ```
 
-The test client lists every node's address for the cluster and tries the one that last worked first, so it keeps reaching the cluster with any node down, like the cluster name does in production.
+The test client lists every node's address for the cluster, as `just bootstrap remote` sets it in production too, and tries the one that last worked first, so it keeps reaching the cluster with any node down.
 
 Run a single command:
 ```bash

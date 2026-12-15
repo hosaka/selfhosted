@@ -103,7 +103,7 @@ It is a good idea to check the IP address of the `linstor-controller` instance a
 incus info linstor-controller
 ```
 
-Once every node has joined and the first full `tofu apply` has run, point the `cluster` remote at its DNS name:
+Point the `cluster` remote at every member's URL, so it keeps working with any of them down:
 ```bash
 just bootstrap remote
 ```

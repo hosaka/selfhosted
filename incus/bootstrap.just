@@ -297,33 +297,24 @@ linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq'
     tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
       -target=module.linstor.null_resource.post_linstor
 
-[doc('point the cluster remote at the cluster name, once every node has joined and a full tofu apply has run')]
-remote: (onpath 'incus') (onpath 'tofu') (onpath 'getent')
+[doc("point the cluster remote at every member's URL")]
+remote: (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    read -r name domain < <(tofu console -lock=false <<<'join(" ", [var.cluster.name, var.public_domain])' \
-      | tr -d '"') || true
-    if [ -z "${domain:-}" ]; then
+    # the console prints warnings before the value
+    name=$(tofu console -lock=false 2>/dev/null <<<'var.cluster.name' | tail -n 1 | tr -d '"') || true
+    if [ -z "$name" ]; then
       error "couldn't read var.cluster, decrypt and init first"
     fi
-    host="$name.$domain"
 
-    resolved=$(getent ahostsv4 "$host" | awk '$2 == "STREAM" { print $1 }' | sort) || true
-    if [ -z "$resolved" ]; then
-      error "$host doesn't resolve, run a full tofu apply first, it adds the record to the router"
-    fi
-
-    # a server that hasn't joined yet has its own certificate, so connections landing on it would fail
-    members=$(incus cluster list "$name": -f csv -c u | sed -E 's|^https://||; s|:[0-9]+$||' | sort)
-    strays=$(comm -23 <(echo "$resolved") <(echo "$members"))
-    if [ -n "$strays" ]; then
-      error "$host also resolves to $(paste -sd ' ' <<<"$strays"), which aren't cluster members yet"
-    fi
-
-    incus remote set-url "$name" "https://$host:8443"
-    success "the $name remote now uses $host, which resolves to every member"
+    # the client tries the next URL when one is down or presents another certificate, as a node that hasn't
+    # joined yet does, while a name resolving to every node would stop at the first that answers
+    members=$(incus cluster list "$name": -f csv -c u)
+    mapfile -t urls <<<"$members"
+    incus remote set-url "$name" "${urls[@]}"
+    success "the $name remote now uses ${urls[*]}"
 
 _flasher-tool: (onpath 'go')
     go install github.com/lxc/incus-os/incus-osd/cmd/flasher-tool@latest

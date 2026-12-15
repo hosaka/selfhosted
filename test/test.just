@@ -36,10 +36,7 @@ up: host vm stage
     else
       in_test_env just bootstrap cluster --yes
     fi
-    # in place of bootstrap remote, the cluster name resolves only in the test network
-    mapfile -t urls < <(in_test_env incus cluster list test: -f csv -c u)
-    in_test_env incus remote set-url test "${urls[@]}"
-    info "the test remote reaches the cluster through ${urls[*]}"
+    in_test_env just bootstrap remote
     in_test_env just bootstrap storage --yes
 
     # state list fails on a state that was never written

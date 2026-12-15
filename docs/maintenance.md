@@ -62,11 +62,12 @@ If the shutdown itself stops half-way after the apps are stopped, running `just 
 
 This has been rehearsed in the [test harness](testing.md), losing node-1, rebuilding it and then losing node-4, but not on the cluster itself.
 
-A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because the cluster name resolves to every node. tofu can't plan until the node is back or has left the cluster.
+A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because it lists every node. tofu can't plan until the node is back or has left the cluster.
 
-If it won't come back, remove it from the cluster:
+If it won't come back, remove it from the cluster and from the `cluster` remote's URLs:
 ```bash
 incus cluster remove --force node-n
+just bootstrap remote
 ```
 
 That deletes every instance Incus had on it. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's own pools (`local`, and `nas` and `ssd` on node-4) is gone and comes back from [backups](backups.md).
