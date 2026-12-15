@@ -66,7 +66,7 @@ image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
 flash image target:
     {{ sudo }} dd bs=4M if={{ image }} of={{ target }} status=progress oflag=sync
 
-[arg('yes', long='yes', value='true', help="Accept the nodes' certificates and answer the join questions")]
+[arg('yes', long='yes', value='true', help="Accept the nodes' certificates and join them without asking")]
 [doc('form the cluster from var.cluster once the nodes run IncusOS')]
 cluster yes='false': (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash
@@ -92,14 +92,6 @@ cluster yes='false': (onpath 'incus') (onpath 'tofu')
     yes={{ yes }}
     accept=()
     if [ "$yes" = true ]; then accept=(--accept-certificate); fi
-    # incus cluster join asks for the node's address, its member name and whether to wipe it
-    join() {
-      if [ "$yes" = true ]; then
-        printf '%s\n%s\nyes\n' "$2" "$1" | incus cluster join "$name": "$1":
-      else
-        incus cluster join "$name": "$1":
-      fi
-    }
     set -x
 
     # add individual nodes first
@@ -113,14 +105,15 @@ cluster yes='false': (onpath 'incus') (onpath 'tofu')
     incus remote add "$name" "$ip1" "${accept[@]}"
     incus remote switch "$name"
     # join the remaining nodes
-    join "$node2" "$ip2"
-    join "$node3" "$ip3"
-    join "$node4" "$ip4"
+    {{ just }} bootstrap::_join node-2 "$yes"
+    {{ just }} bootstrap::_join node-3 "$yes"
+    {{ just }} bootstrap::_join node-4 "$yes"
     # remove individual nodes
     incus remote remove "$node1"
     incus remote remove "$node2"
     incus remote remove "$node3"
     incus remote remove "$node4"
+    {{ just }} bootstrap remote
 
 [arg('yes', long='yes', value='true', help="Create new pools without asking")]
 [doc("create the nodes' IncusOS storage pools and volumes from incus/<node>/pools.yml")]
@@ -327,6 +320,67 @@ _linstor-drives yes +members: (onpath 'incus') (onpath 'yq') (onpath 'jq')
           -d '{"pool": "nvme", "name": "linstor", "use": "linstor"}' || true
       done
     fi
+
+# join a node to the cluster through the API, answering the per-member questions from the tofu config, the node has
+# to be a remote named after its member name
+_join node yes: (onpath 'incus') (onpath 'tofu') (onpath 'jq') (onpath 'base64')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    # the console prints warnings before the value
+    info=$(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | jq -r . 2>/dev/null
+    jsonencode({
+      cluster = var.cluster.name
+      member  = var.cluster["{{ node }}"].target
+      address = var.cluster["{{ node }}"].ipv4_address
+      config  = local.member_config[var.cluster["{{ node }}"].target]
+    })
+    EOF
+    ) || true
+    if ! jq -e .member <<<"${info:-null}" >/dev/null; then
+      error "couldn't read {{ node }} from var.cluster, decrypt and init first"
+    fi
+    cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") address=$(jq -r .address <<<"$info")
+    yes={{ yes }}
+
+    if [ "$yes" != true ] && ! yono "join $member to $cluster? anything Incus has on it is lost"; then
+      error "didn't join $member"
+    fi
+
+    # a failed join leaves the node's certificate trusted, under whatever name it tried, and the next one fails on it
+    fingerprint=$(incus query "$member:/1.0" | jq -r .environment.certificate_fingerprint)
+    if incus query "$cluster:/1.0/certificates/$fingerprint" >/dev/null 2>&1; then
+      incus config trust remove "$cluster:$fingerprint"
+      info "removed $member's certificate that an earlier join left trusted"
+    fi
+
+    incus cluster revoke-token "$cluster:$member" >/dev/null 2>&1 || true
+    token=$(incus cluster add "$cluster:$member" --quiet)
+    decoded=$(base64 -d <<<"$token")
+    server=$(incus query "$cluster:/1.0")
+    if [ "$(jq -r .fingerprint <<<"$decoded")" != "$(jq -r .environment.certificate_fingerprint <<<"$server")" ]; then
+      error "the join token for $member doesn't carry the certificate of $cluster"
+    fi
+
+    # by key, never by the order the CLI would ask in, keys the tofu config leaves out stay empty as the CLI allows
+    member_config=$(incus query "$cluster:/1.0/cluster" | jq -c --argjson answers "$(jq -c .config <<<"$info")" '
+      (.member_config // []) | map(. as $key | ($answers[$key.entity][$key.name] // null) as $answer
+        | if $answer == null
+          then error("the cluster asks for \($key.key) of \($key.entity) \($key.name), the tofu config has no answer")
+          else .value = ($answer[$key.key] // "") end)')
+
+    # the environment and stdin keep the token out of the process list
+    if ! TOKEN=$token jq -n --arg name "$member" --arg address "$address:8443" \
+      --arg cluster_address "$(jq -r '.addresses[0]' <<<"$decoded")" \
+      --arg certificate "$(jq -r .environment.certificate <<<"$server")" --argjson config "$member_config" \
+      '{server_name: $name, enabled: true, server_address: $address, cluster_address: $cluster_address,
+        cluster_certificate: $certificate, cluster_token: env.TOKEN, member_config: $config}' |
+      incus query -X PUT --wait "$member:/1.0/cluster" --data-file - >/dev/null; then
+      incus cluster revoke-token "$cluster:$member" >/dev/null 2>&1 || true
+      error "$member couldn't join $cluster"
+    fi
+    success "$member joined $cluster"
 
 _flasher-tool: (onpath 'go')
     go install github.com/lxc/incus-os/incus-osd/cmd/flasher-tool@latest
