@@ -2,7 +2,7 @@ locals {
   # every node's per-member pool and network config, members or not, shaped like the cluster's member_config,
   # just bootstrap join answers with it
   member_config = {
-    for node in ["node-1", "node-2", "node-3", "node-4"] : var.cluster[node].target => {
+    for node, member in local.nodes : member => {
       network = {
         lan = { parent = var.cluster.uplink }
       }

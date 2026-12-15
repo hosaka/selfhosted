@@ -124,10 +124,10 @@ storage yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq'
 
     # each node's directory and member name from var.cluster, the console prints warnings before it
     read -ra nodes < <(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
-    join(" ", flatten([for node in ["node-1", "node-2", "node-3", "node-4"] : [node, var.cluster[node].target]]))
+    join(" ", flatten([for node, member in local.nodes : [node, member]]))
     EOF
     ) || true
-    if [ ${#nodes[@]} -ne 8 ]; then
+    if [ ${#nodes[@]} -eq 0 ]; then
       error "couldn't read var.cluster, decrypt and init first"
     fi
 
