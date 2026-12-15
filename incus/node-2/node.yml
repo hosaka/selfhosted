@@ -1,0 +1,7 @@
+# read by tofu and the bootstrap recipes, not an IncusOS seed
+# the router leases the node's address to these too, besides network.yml's
+macs: ["00:2b:67:10:34:16"]
+linstor_drive: /dev/disk/by-id/nvme-KXG6AZNV256G_TOSHIBA_50MF34WKF6C1
+sources:
+  nas: local/nas
+  ssd: local/ssd

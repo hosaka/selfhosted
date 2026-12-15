@@ -2,14 +2,14 @@ locals {
   # every node's per-member pool and network config, members or not, shaped like the cluster's member_config,
   # just bootstrap join answers with it
   member_config = {
-    for node, member in local.nodes : member => {
+    for name, node in local.nodes : name => {
       network = {
-        lan = { parent = var.cluster.uplink }
+        lan = { parent = node.uplink }
       }
       storage-pool = {
         local   = { source = "local/incus" }
-        nas     = { source = node == "node-4" ? "nas/incus" : "local/nas" }
-        ssd     = { source = node == "node-4" ? "ssd/incus" : "local/ssd" }
+        nas     = { source = node.sources.nas }
+        ssd     = { source = node.sources.ssd }
         linstor = { source = "linstor" }
       }
     }

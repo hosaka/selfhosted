@@ -116,71 +116,80 @@ cluster yes='false': (onpath 'incus') (onpath 'tofu')
     {{ just }} bootstrap remote
 
 [arg('yes', long='yes', value='true', help="Create new pools without asking")]
-[doc("create the nodes' IncusOS storage pools and volumes from incus/<node>/pools.yml")]
+[doc("create the nodes' IncusOS storage pools and volumes from incus/<node>/node.yml")]
 storage yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    # each node's directory and member name from var.cluster, the console prints warnings before it
-    read -ra nodes < <(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | tr -d '"'
-    join(" ", flatten([for node, member in local.nodes : [node, member]]))
+    # each node's zpools and volumes, the console prints warnings before them
+    layout=$(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | jq -r . 2>/dev/null
+    jsonencode({
+      for name, node in local.nodes : name => {
+        zpools  = node.zpools
+        volumes = [
+          for source in values(node.sources) : {
+            pool = split("/", source)[0]
+            name = split("/", source)[1]
+            use  = "incus"
+          }
+        ]
+      }
+    })
     EOF
     ) || true
-    if [ ${#nodes[@]} -eq 0 ]; then
-      error "couldn't read var.cluster, decrypt and init first"
+    if ! jq -e 'length > 0' <<<"${layout:-null}" >/dev/null 2>&1; then
+      error "couldn't read the nodes, decrypt and init first"
     fi
+    mapfile -t nodes < <(jq -r 'keys[]' <<<"$layout")
 
     yes={{ yes }}
     show() { incus admin os system storage show --target "$1" | yq -o=json; }
-    # pools.yml's pools that the node doesn't have yet
+    want() { jq -c --arg node "$1" --arg key "$2" '.[$node][$key]' <<<"$layout"; }
+    # the node's zpools that it doesn't have yet
     new_pools() {
-      jq -c --argjson want "$(yq -o=json "$1")" \
-        '[.config.pools[]?.name] as $have | $want.pools[] | select(.name as $name | $have | index($name) | not)'
+      jq -c --argjson want "$(want "$1" zpools)" \
+        '[.config.pools[]?.name] as $have | $want[] | select(.name as $name | $have | index($name) | not)'
     }
 
     # refuse before changing any node when a new pool's drive is missing or in use
-    for ((i = 0; i < ${#nodes[@]}; i += 2)); do
-      file=incus/${nodes[i]}/pools.yml target=${nodes[i + 1]}
-      if [ ! -f "$file" ]; then continue; fi
-      storage=$(show "$target")
-      problems=$(new_pools "$file" <<<"$storage" | jq -r --argjson drives "$(jq '.state.drives' <<<"$storage")" '
+    for node in "${nodes[@]}"; do
+      storage=$(show "$node")
+      problems=$(new_pools "$node" <<<"$storage" | jq -r --argjson drives "$(jq '.state.drives' <<<"$storage")" '
         .name as $pool | .devices[] | . as $id | ($drives | map(select(.id == $id)) | first) as $drive
         | if $drive == null then "\($id) for pool \($pool) is missing"
           elif $drive.boot then "\($id) for pool \($pool) is the boot drive"
           elif ($drive.member_pool // "") != "" then "\($id) for pool \($pool) is in pool \($drive.member_pool)"
           else empty end')
-      if [ -n "$problems" ]; then error "$target: $problems"; fi
+      if [ -n "$problems" ]; then error "$node: $problems"; fi
     done
 
     changed=false
-    for ((i = 0; i < ${#nodes[@]}; i += 2)); do
-      file=incus/${nodes[i]}/pools.yml target=${nodes[i + 1]}
-      if [ ! -f "$file" ]; then continue; fi
-      storage=$(show "$target")
+    for node in "${nodes[@]}"; do
+      storage=$(show "$node")
 
-      mapfile -t pools < <(new_pools "$file" <<<"$storage")
+      mapfile -t pools < <(new_pools "$node" <<<"$storage")
       for pool in "${pools[@]}"; do
         name=$(jq -r .name <<<"$pool")
         mapfile -t devices < <(jq -r '.devices[]' <<<"$pool")
-        if [ "$yes" != true ] && ! yono "create pool $name on $target from ${devices[*]}?"; then
-          error "didn't create pool $name on $target"
+        if [ "$yes" != true ] && ! yono "create pool $name on $node from ${devices[*]}?"; then
+          error "didn't create pool $name on $node"
         fi
         # no wipe: a pool IncusOS hasn't imported (its key went with a reinstall) leaves its drives looking
         # free, and zpool create refuses drives that carry a pool's label, wipe-drive by hand to reuse one
         # a PUT creates or updates only the pools it lists, and sets the schedules
         jq --argjson pool "$pool" '{config: (.config | .pools = [$pool])}' <<<"$storage" |
-          incus admin os system storage edit --target "$target"
-        success "$target: created pool $name"
+          incus admin os system storage edit --target "$node"
+        success "$node: created pool $name"
         changed=true
       done
 
-      mapfile -t volumes < <(show "$target" | jq -c --argjson want "$(yq -o=json "$file")" '
+      mapfile -t volumes < <(show "$node" | jq -c --argjson want "$(want "$node" volumes)" '
         [.config.pools[]? | .name as $pool | .volumes[]? | "\($pool)/\(.name)"] as $have
-        | $want.volumes[] | select("\(.pool)/\(.name)" as $id | $have | index($id) | not)')
+        | $want[] | select("\(.pool)/\(.name)" as $id | $have | index($id) | not)')
       for volume in "${volumes[@]}"; do
-        incus admin os system storage create-volume --target "$target" -d "$volume"
-        success "$target: created volume $(jq -r '"\(.pool)/\(.name)"' <<<"$volume")"
+        incus admin os system storage create-volume --target "$node" -d "$volume"
+        success "$node: created volume $(jq -r '"\(.pool)/\(.name)"' <<<"$volume")"
         changed=true
       done
     done

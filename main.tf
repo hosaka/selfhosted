@@ -1,6 +1,14 @@
 data "incus_cluster" "this" {
   remote = var.cluster.name
   lifecycle {
+    precondition {
+      condition = (
+        length(distinct([for node in values(local.nodes) : node.address])) == length(local.nodes) &&
+        length(distinct(flatten([for node in values(local.nodes) : [for mac in node.macs : lower(mac)]]))) ==
+        length(flatten([for node in values(local.nodes) : node.macs]))
+      )
+      error_message = "Two nodes in incus/ share an address or a MAC."
+    }
     postcondition {
       condition     = alltrue(self.is_clustered ? [for i, v in self.members : v.status == "Online"] : [])
       error_message = "All cluster members must be online."
@@ -10,9 +18,6 @@ data "incus_cluster" "this" {
 
 locals {
   members = data.incus_cluster.this.is_clustered ? { for k, v in data.incus_cluster.this.members : k => v } : {}
-
-  # every node in var.cluster, members or not, incus/ directory => member name, also read by incus/bootstrap.just
-  nodes = { for key, node in var.cluster : key => node.target if startswith(key, "node-") }
 
   # per-member pool and network config can only be created along with the pool or network,
   # members joining later get theirs from `incus cluster join` and are imported,

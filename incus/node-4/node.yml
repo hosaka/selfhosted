@@ -1,5 +1,5 @@
-# read by just bootstrap storage, not an IncusOS seed
-pools:
+# read by tofu and the bootstrap recipes, not an IncusOS seed
+zpools:
   - name: nas
     type: zfs-raidz2
     devices:
@@ -13,6 +13,6 @@ pools:
     devices:
       - /dev/disk/by-id/ata-KINGSTON_SQ500S37240G_50026B7784A8E6B0
       - /dev/disk/by-id/ata-KINGSTON_SQ500S37240G_50026B7784D51AD1
-volumes:
-  - { pool: nas, name: incus, use: incus }
-  - { pool: ssd, name: incus, use: incus }
+sources:
+  nas: nas/incus
+  ssd: ssd/incus
