@@ -3,7 +3,7 @@ locals {
   local_hosts = merge(
     { for name, node in var.nodes : name => [node.address] },
     {
-      # every member serves the cluster API, the incus client tries each address until one answers
+      # browsers will try all members so the cluster web UI works when a node is down
       (var.cluster_name) = [for node in values(var.nodes) : node.address]
       "eth"              = [var.tessier_address]
     },
