@@ -226,6 +226,94 @@ linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq')
     tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
       -target=module.linstor.null_resource.post_linstor
 
+[arg('node', pattern='node-[0-9]+', help='Node to join, a directory in incus/ with its seed files')]
+[arg('yes', long='yes', value='true', help="Accept the node's certificate, join it and wipe its LINSTOR drive without asking")]
+[doc('join a freshly installed node to the running cluster, with LINSTOR, then run a plain tofu apply')]
+join node yes='false': (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    info=$({{ just }} bootstrap::_node {{ node }})
+    cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") address=$(jq -r .address <<<"$info")
+    yes={{ yes }}
+    controller() { incus exec "$cluster:linstor-controller" -- "$@"; }
+
+    members=$(incus cluster list "$cluster": -f csv -c n)
+    if grep -qxF "$member" <<<"$members"; then
+      info "$member is already a member of $cluster"
+    else
+      url=https://$address:8443
+      existing=$(incus remote list -f json | jq -r --arg m "$member" '.[$m].Addrs // [] | join(" ")')
+      if [ -n "$existing" ] && [ "$existing" != "$url" ]; then
+        error "a remote named $member already points at $existing, remove it first"
+      fi
+      trap 'incus remote remove "$member" 2>/dev/null || true' EXIT
+      if [ -z "$existing" ]; then
+        accept=()
+        if [ "$yes" = true ]; then accept=(--accept-certificate); fi
+        incus remote add "$member" "$url" "${accept[@]}"
+      fi
+      if incus query "$member:/1.0/cluster" | jq -e .enabled >/dev/null; then
+        error "$member is clustered but not a member of $cluster, reinstall it first"
+      fi
+
+      # Incus creates a missing dataset for a pool's source, but not the zpool it sits on
+      have=$(incus query "$member:/os/1.0/system/storage" | jq -c '[.config.pools[]?.name]')
+      missing=$(jq -r --argjson have "$have" '[.config["storage-pool"][].source | select(contains("/"))
+        | split("/")[0] | select(. as $p | $have | index($p) | not)] | unique | join(", ")' <<<"$info")
+      if [ -n "$missing" ]; then
+        error "$member has no $missing zpool, which its storage pools need, create or import it on $member first"
+      fi
+
+      # a fresh install runs the newest stable IncusOS, and a join needs the same Incus and LINSTOR everywhere
+      incus_version() { jq -r '"\(.environment.server_version) (\(.api_extensions | length) API extensions)"'; }
+      node_incus=$(incus query "$member:/1.0" | incus_version)
+      cluster_incus=$(incus query "$cluster:/1.0" | incus_version)
+      node_linstor=$(incus query "$member:/os/1.0/applications/incus-linstor" |
+        jq -r '.state.friendly_version | split(" ")[0]')
+      cluster_linstor=$({{ just }} os::_controller-version)
+      forward="roll the cluster forward first: just os stage, then just os update"
+      if [ "$node_incus" != "$cluster_incus" ]; then
+        error "$member runs Incus $node_incus but $cluster runs $cluster_incus, $forward"
+      fi
+      if [ "$node_linstor" != "$cluster_linstor" ]; then
+        error "$member runs LINSTOR $node_linstor but the controller runs $cluster_linstor, $forward"
+      fi
+
+      incus query "$member:/os/1.0/services/linstor" | jq -c '{config: (.config | .enabled = true)}' |
+        incus query -X PUT "$member:/os/1.0/services/linstor" --data-file - >/dev/null
+      incus config set "$member": \
+        storage.linstor.controller_connection="$(incus config get "$cluster": storage.linstor.controller_connection)"
+      # Incus never registers satellites, joining fails until LINSTOR knows the member
+      if ! controller linstor -m --output-version v1 node list |
+        jq -e --arg m "$member" '.[0] | any(.name == $m)' >/dev/null; then
+        controller linstor node create "$member" "$address" --node-type satellite
+      fi
+      # the satellite starts with its service, and joining fails to create the linstor pool while it's offline
+      deadline=$((SECONDS + 120))
+      until controller linstor -m --output-version v1 node list |
+        jq -e --arg m "$member" '.[0] | any(.name == $m and .connection_status == "ONLINE")' >/dev/null; do
+        if [ "$SECONDS" -ge "$deadline" ]; then error "LINSTOR's satellite on $member isn't online after 2 minutes"; fi
+        sleep 3
+      done
+
+      {{ just }} bootstrap::_join {{ node }} "$yes"
+    fi
+
+    if [[ " {{ linstor_nodes }} " == *" $member "* ]]; then
+      {{ just }} bootstrap::_linstor-drives "$yes" "$member"
+      if ! controller linstor -m --output-version v1 storage-pool list |
+        jq -e --arg m "$member" '.[0] | any(.node_name == $m and .storage_pool_name == "nvme")' >/dev/null; then
+        controller linstor storage-pool create zfsthin "$member" nvme nvme/linstor
+      fi
+    fi
+    # replicas that went with the old node only come back when asked
+    controller linstor resource-group adjust linstor
+
+    {{ just }} bootstrap remote
+    success "$member is in $cluster, run a plain tofu apply to import its pools and networks"
+
 [doc("point the cluster remote at every member's URL")]
 remote: (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash
@@ -321,9 +409,9 @@ _linstor-drives yes +members: (onpath 'incus') (onpath 'yq') (onpath 'jq')
       done
     fi
 
-# join a node to the cluster through the API, answering the per-member questions from the tofu config, the node has
-# to be a remote named after its member name
-_join node yes: (onpath 'incus') (onpath 'tofu') (onpath 'jq') (onpath 'base64')
+# the cluster's name, and the node's member name, address and per-member config from the tofu config, as JSON
+[no-exit-message]
+_node node: (onpath 'tofu') (onpath 'jq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -341,6 +429,16 @@ _join node yes: (onpath 'incus') (onpath 'tofu') (onpath 'jq') (onpath 'base64')
     if ! jq -e .member <<<"${info:-null}" >/dev/null; then
       error "couldn't read {{ node }} from var.cluster, decrypt and init first"
     fi
+    echo "$info"
+
+# join a node to the cluster through the API, answering the per-member questions from the tofu config, the node has
+# to be a remote named after its member name
+_join node yes: (onpath 'incus') (onpath 'jq') (onpath 'base64')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    info=$({{ just }} bootstrap::_node {{ node }})
     cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") address=$(jq -r .address <<<"$info")
     yes={{ yes }}
 
