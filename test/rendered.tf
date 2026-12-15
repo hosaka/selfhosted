@@ -3,26 +3,8 @@ locals {
   ovn_central = { node-1 = "10.20.0.241", node-2 = "10.20.0.242", node-3 = "10.20.0.243" }
   southbound  = join(",", [for address in values(local.ovn_central) : "tcp:${address}:6642"])
 
-  # production's layout from incus/node-*/pools.yml, over the VM disks
-  storage = {
-    node-1 = { pools = [], volumes = local.member_volumes }
-    node-2 = { pools = [], volumes = local.member_volumes }
-    node-3 = { pools = [], volumes = local.member_volumes }
-    node-4 = {
-      pools = [
-        { name = "nas", type = "zfs-raidz2", devices = ["hdd1", "hdd2", "hdd3", "hdd4", "hdd5"] },
-        { name = "ssd", type = "zfs-raidz1", devices = ["ssd1", "ssd2"] },
-      ]
-      volumes = [
-        { pool = "nas", name = "incus", use = "incus" },
-        { pool = "ssd", name = "incus", use = "incus" },
-      ]
-    }
-  }
-  member_volumes = [
-    { pool = "local", name = "nas", use = "incus" },
-    { pool = "local", name = "ssd", use = "incus" },
-  ]
+  # the VM disks' by-id names
+  disk_id = "scsi-0QEMU_QEMU_HARDDISK_incus_"
 
   # paths in the repository, laid over the staged copy
   rendered = merge(
@@ -31,7 +13,6 @@ locals {
         timezone    = local.timezone
         domain      = local.domain
         gateway     = "${local.gateway}/${local.prefix}"
-        nodes       = local.nodes
         ovn_router  = local.ovn_router
         ovn_central = local.ovn_central
       })
@@ -57,7 +38,7 @@ locals {
     },
     merge([
       for name, node in local.nodes : {
-        "incus/${name}/install.yml" = file("${path.module}/templates/install.yml")
+        "incus/${name}/install.yml" = yamlencode({ target = { id = "${local.disk_id}root", bus = "scsi" } })
         "incus/${name}/network.yml" = templatefile("${path.module}/templates/network.yml.tftpl", {
           hostname = name
           domain   = local.domain
@@ -70,7 +51,23 @@ locals {
           database = local.southbound
           address  = node.address
         })
-        "incus/${name}/pools.yml" = templatefile("${path.module}/templates/pools.yml.tftpl", local.storage[name])
+        "incus/${name}/node.yml" = join("\n", [
+          "# read by tofu and the bootstrap recipes, not an IncusOS seed",
+          yamlencode(merge(
+            can(node.linstor) ? { linstor_drive = "/dev/disk/by-id/${local.disk_id}linstor" } : {},
+            can(node.zpools) ? {
+              zpools = [
+                for pool, zpool in node.zpools :
+                { name = pool, type = zpool.type, devices = [for disk in keys(zpool.disks) : "/dev/disk/by-id/${local.disk_id}${disk}"] }
+              ]
+            } : {},
+            {
+              sources = {
+                for pool in ["nas", "ssd"] : pool => contains(keys(try(node.zpools, {})), pool) ? "${pool}/incus" : "local/${pool}"
+              }
+            },
+          )),
+        ])
       }
     ]...),
   )

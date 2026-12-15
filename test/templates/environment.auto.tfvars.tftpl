@@ -2,14 +2,7 @@ timezone      = "${timezone}"
 public_domain = "${domain}"
 
 cluster = {
-  name   = "test"
-  uplink = "uplink"
-%{ for name, node in nodes ~}
-
-  ${name} = {
-    ipv4_address = "${node.address}"
-  }
-%{ endfor ~}
+  name = "test"
 }
 
 router = {

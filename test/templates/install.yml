@@ -1,3 +1,0 @@
-target:
-  id: incus_root
-  bus: scsi

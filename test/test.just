@@ -189,7 +189,7 @@ stage: _out (onpath 'git') (onpath 'rsync')
 
     # what a commit would hold, uncommitted changes included, so ignored secrets never come along, and the
     # encrypted ones stay out because the key that opens them is plugged in
-    git ls-files -z --cached --others --exclude-standard -- . ':(exclude)*.age' \
+    git ls-files -z --cached --others --exclude-standard -- . ':(exclude)*.age' ':(exclude)incus/node-*' \
       | while IFS= read -r -d '' file; do
           if [ -e "$file" ] || [ -L "$file" ]; then printf '%s\0' "$file"; fi
         done \

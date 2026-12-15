@@ -6,23 +6,27 @@ locals {
 
   # extra disks by device name, their by-id name is scsi-0QEMU_QEMU_HARDDISK_incus_<name>
   nodes = {
-    node-1 = { address = "10.20.0.101", hwaddr = "02:7e:57:00:01:01", disks = { linstor = "20GiB" } }
-    node-2 = { address = "10.20.0.102", hwaddr = "02:7e:57:00:01:02", disks = { linstor = "20GiB" } }
-    node-3 = { address = "10.20.0.103", hwaddr = "02:7e:57:00:01:03", disks = { linstor = "20GiB" } }
+    node-1 = { address = "10.20.0.101", hwaddr = "02:7e:57:00:01:01", linstor = "20GiB" }
+    node-2 = { address = "10.20.0.102", hwaddr = "02:7e:57:00:01:02", linstor = "20GiB" }
+    node-3 = { address = "10.20.0.103", hwaddr = "02:7e:57:00:01:03", linstor = "20GiB" }
     node-4 = {
       address = "10.20.0.104"
       hwaddr  = "02:7e:57:00:01:04"
-      disks = {
-        hdd1 = "8GiB", hdd2 = "8GiB", hdd3 = "8GiB", hdd4 = "8GiB", hdd5 = "8GiB"
-        ssd1 = "8GiB", ssd2 = "8GiB"
+      zpools = {
+        nas = { type = "zfs-raidz2", disks = { hdd1 = "8GiB", hdd2 = "8GiB", hdd3 = "8GiB", hdd4 = "8GiB", hdd5 = "8GiB" } }
+        ssd = { type = "zfs-raidz1", disks = { ssd1 = "8GiB", ssd2 = "8GiB" } }
       }
     }
   }
 
   disks = merge([
-    for node, n in local.nodes : {
-      for name, size in n.disks : "${node}-${name}" => { node = node, name = name, size = size }
-    }
+    for node, n in local.nodes : merge(
+      can(n.linstor) ? { "${node}-linstor" = { node = node, name = "linstor", size = n.linstor } } : {},
+      [
+        for pool in values(try(n.zpools, {})) :
+        { for name, size in pool.disks : "${node}-${name}" => { node = node, name = name, size = size } }
+      ]...
+    )
   ]...)
 
   # the LINSTOR controller's pinned MAC, see linstor/linstor.tf
