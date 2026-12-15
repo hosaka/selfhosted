@@ -1,7 +1,7 @@
 versions = {
   atuin = {
     # renovate: datasource=github-releases depName=atuinsh/atuin
-    atuin = "18.27.0"
+    atuin = "18.28.0"
     db    = "18-alpine"
   }
   backups = {
