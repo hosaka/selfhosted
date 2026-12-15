@@ -10,7 +10,7 @@ locals {
   node_uplinks = {
     for name, seed in local.node_seeds : name => one([
       for link in concat(try(seed.network.bonds, []), try(seed.network.interfaces, [])) : link
-      if contains(link.roles, "cluster")
+      if contains(try(link.roles, []), "cluster")
     ])
   }
 
@@ -25,11 +25,11 @@ locals {
       linstor_drive = try(seed.node.linstor_drive, null)
       zpools        = try(seed.node.zpools, [])
       sources       = seed.node.sources
-      drives = concat(
+      drives = compact(concat(
         ["/dev/disk/by-id/${seed.install.target.id}"],
-        try([seed.node.linstor_drive], []),
+        [try(seed.node.linstor_drive, null)],
         sort(flatten(try(seed.node.zpools[*].devices, []))),
-      )
+      ))
     }
   }
 }
