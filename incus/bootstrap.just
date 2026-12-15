@@ -35,8 +35,9 @@ passphrase: (onpath 'age') (onpath 'openssl')
 
 [arg('node', help='Node to build the image for, a directory in incus/ with its seed files, every incus/node-* when empty')]
 [arg('format', long='format', pattern='iso|img', help='Image format')]
+[arg('source', long='image', help='A local IncusOS image of that format to build from instead of downloading the newest stable one')]
 [doc('build the IncusOS image a node installs from, every node by default')]
-image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
+image node='' format='img' source='': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -44,6 +45,10 @@ image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
     nodes={{ quote(node) }}
     if [ -z "$nodes" ]; then
       for dir in incus/node-*/; do nodes+=" $(basename "$dir")"; done
+    fi
+    source={{ quote(source) }}
+    if [ -n "$source" ] && [[ $source != *.{{ format }} ]]; then
+      error "$source isn't an .{{ format }} image, pass --format to match it"
     fi
 
     for node in $nodes; do
@@ -60,8 +65,13 @@ image node='' format='img': _flasher-tool (onpath 'flasher-tool') (onpath 'tar')
       tar -cvf "seed-$node.tar" --dereference --directory=incus/ incus.yml update.yml
       tar -rvf "seed-$node.tar" --dereference --directory="$apps"/ applications.yml
       tar -rvf "seed-$node.tar" --dereference --directory="incus/$node/" install.yml network.yml services.yml
-      flasher-tool --channel=stable --format={{ format }} --seed="seed-$node.tar"
-      mv IncusOS_*.{{ format }} "incus-os-$node.{{ format }}"
+      if [ -n "$source" ]; then
+        cp --reflink=auto "$source" "incus-os-$node.{{ format }}"
+        flasher-tool --image="incus-os-$node.{{ format }}" --seed="seed-$node.tar"
+      else
+        flasher-tool --channel=stable --format={{ format }} --seed="seed-$node.tar"
+        mv IncusOS_*.{{ format }} "incus-os-$node.{{ format }}"
+      fi
       rm "seed-$node.tar"
     done
 

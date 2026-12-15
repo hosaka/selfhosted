@@ -247,7 +247,9 @@ install node: _out
       exit 0
     fi
 
-    {{ just_executable() }} --justfile {{ quote(justfile()) }} test run just bootstrap image "$node"
+    {{ just_executable() }} --justfile {{ quote(justfile()) }} test _image
+    image=$(find "$out/cache" -name 'IncusOS_*.img' -print -quit)
+    {{ just_executable() }} --justfile {{ quote(justfile()) }} test run just bootstrap image "$node" --image "$image"
     mkdir -p "$out/images"
     mv "$out/root/incus-os-$node.img" "$out/images/$node.img"
 
@@ -405,7 +407,7 @@ restore name: _out && wait
     if [ ${#installed[@]} -gt 0 ]; then incus start "${installed[@]}"; fi
     info "restored snapshot '$name'"
 
-[doc('delete the VMs, their disks, the network, the pool, the project and TEST_OUT')]
+[doc('delete the VMs, their disks, the network, the pool, the project and TEST_OUT, except the cached IncusOS image')]
 down:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -420,7 +422,67 @@ down:
     if [ ! -e "$out/.selfhosted-test" ]; then
       error "$out has no .selfhosted-test marker, it isn't a test environment"
     fi
+    if [ -z "$(find "$out" -mindepth 1 -maxdepth 1 ! -name cache ! -name .selfhosted-test -print -quit)" ]; then
+      success "there's no test environment in $out, only the cached IncusOS image"
+      exit 0
+    fi
 
-    {{ just_executable() }} --justfile {{ quote(justfile()) }} test vm destroy -auto-approve
+    if [ -e "$out/vm" ]; then
+      {{ just_executable() }} --justfile {{ quote(justfile()) }} test vm destroy -auto-approve
+    fi
+    find "$out" -mindepth 1 -maxdepth 1 ! -name cache ! -name .selfhosted-test -exec rm -rf -- {} +
+    success "deleted the test environment, the cached IncusOS image stays for the next up"
+
+[doc('down, then delete TEST_OUT with the cached IncusOS image')]
+clean: down
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    out={{ quote(test_out) }}
+
+    if [ ! -e "$out" ]; then exit 0; fi
+    if [ ! -e "$out/.selfhosted-test" ]; then
+      error "$out has no .selfhosted-test marker, it isn't a test environment"
+    fi
     rm -rf "$out"
-    success "deleted the test environment"
+    success "deleted $out, the cached IncusOS image included"
+
+# the newest stable IncusOS image stays in TEST_OUT/cache, so only a new release gets downloaded
+_image: _out (onpath 'curl') (onpath 'jq') (onpath 'sha256sum') (onpath 'gzip')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    cache={{ quote(test_out / 'cache') }}
+    server=https://images.linuxcontainers.org/os
+
+    mkdir -p "$cache"
+    if ! index=$(curl -fsSL --retry 3 "$server/index.json"); then
+      if [ -n "$(find "$cache" -name 'IncusOS_*.img' -print -quit)" ]; then
+        warning "couldn't reach $server, installing from the cached image"
+        exit 0
+      fi
+      error "couldn't reach $server and there's no cached image"
+    fi
+
+    # the index lists the newest release first, flasher-tool takes the first stable one too
+    release=$(jq -c --arg arch "$(uname -m)" 'first(.updates[] | select(.channels | index("stable"))
+      | {version} + (.files[] | select(.component == "os" and .type == "image-raw" and .architecture == $arch))
+    )' <<<"$index")
+    version=$(jq -r .version <<<"$release")
+    image=$cache/IncusOS_$version.img
+    if [ -e "$image" ]; then
+      info "IncusOS $version is cached"
+      exit 0
+    fi
+
+    info "downloading IncusOS $version"
+    curl -fL --retry 3 --progress-bar -o "$cache/download.gz" "$server/$version/$(jq -r .filename <<<"$release")"
+    if ! sha256sum --check --status <<<"$(jq -r .sha256 <<<"$release")  $cache/download.gz"; then
+      rm "$cache/download.gz"
+      error "the IncusOS $version download doesn't match the index's checksum"
+    fi
+    gzip -dc "$cache/download.gz" >"$cache/download.img"
+    rm "$cache/download.gz"
+    find "$cache" -name 'IncusOS_*.img' -delete
+    mv "$cache/download.img" "$image"
+    success "cached IncusOS $version"

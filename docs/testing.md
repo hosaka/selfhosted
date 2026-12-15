@@ -28,7 +28,7 @@ just test up
 
 This creates the VMs and their disks, installs IncusOS on each, then runs `just bootstrap cluster`, `storage`, `server` and `linstor` in the staged copy, applies the infra modules and takes a snapshot named `bootstrapped`. It runs unattended and takes about 20 minutes the first time. Running it again picks up where it stopped and skips what's done, a complete cluster then takes about a minute to be brought up.
 
-`test/out/` holds everything a test run writes: the VM config state, the staged copy, the test client certificate, the test state and its passphrase, and the snapshots' copies of them. `TEST_OUT` can be used to move it elsewhere.
+`test/out/` holds everything a test run writes: the VM config state, the staged copy, the test client certificate, the test state and its passphrase, and the snapshots' copies of them. `TEST_OUT` can be used to move it elsewhere. The newest stable IncusOS image is kept in `test/out/cache/`, and every install builds its node's image from that copy, so a new IncusOS release is the only thing downloaded again.
 
 ## Working With It
 
@@ -81,7 +81,12 @@ A node lost for good in a rehearsal is stopped and its marker in `test/out/insta
 
 ## Tearing Down
 
-Delete the VMs, their disks, the bridge, the pool, the project and `test/out/`:
+Delete the VMs, their disks, the bridge, the pool, the project and everything in `test/out/` except the cached IncusOS image:
 ```bash
 just test down
+```
+
+To delete the cached image as well, and with it everything the harness keeps outside git:
+```bash
+just test clean
 ```
