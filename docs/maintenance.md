@@ -120,7 +120,7 @@ Two things on node-1 need more than a new `target`:
 
 ### Rebuilding a Node
 
-A rebuilt node keeps its name and address, they come from its seed in `incus/node-n/` and from `cluster` in [environment.auto.tfvars](../environment.auto.tfvars).
+A rebuilt node keeps its name and address, they come from its directory in `incus/node-n/`.
 
 1. Build its image with `just bootstrap image node-n` and install it as in [Setup](../README.md#setup).
 2. Join it to the cluster:

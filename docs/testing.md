@@ -51,7 +51,7 @@ just test apply
 
 Make sure you run the `just test` recipes from the host and not from inside the test shell.
 
-Each refresh of the staged copy replaces it with the checkout again, except for the test values on top: `environment.auto.tfvars`, the dummy `secrets.auto.tfvars` and keys, the node seeds, the client and update config, and the local backend. They are links into `test/out/overlay/`, so an edit made to them in the test shell survives the next refresh. Dropping node-1 from `ovn.central` in the shell, for example, persists until a restore.
+Each refresh of the staged copy replaces it with the checkout again, except for the test values on top: `environment.auto.tfvars`, the dummy `secrets.auto.tfvars` and keys, the node directories, the client and update config, and the local backend. The harness renders each node's directory whole, production's never come along. They are links into `test/out/overlay/`, so an edit made to them in the test shell survives the next refresh. Dropping node-1 from `ovn.central` in the shell, for example, persists until a restore.
 
 Install IncusOS on a node again, which replaces its VM and deletes the VM's snapshots:
 ```bash
