@@ -19,10 +19,13 @@ locals {
 
   volumes = merge([for app, s in var.sources : s.volumes]...)
 
+  # the current month takes one of the monthly slots, so 4 reaches about 3 months back
+  retention = { policyTimeBucketed = { daily = 7, weekly = 4, monthly = 4 } }
+
   # tasks run one at a time, so the s3 plans start once the nas plans are done
   repos = {
-    nas = { schedule = "0 2 * * *", retention = { policyTimeBucketed = { daily = 7, weekly = 4, monthly = 6 } } }
-    s3  = { schedule = "0 4 * * *", retention = { policyTimeBucketed = { daily = 7, weekly = 4, monthly = 12 } } }
+    nas = { schedule = "0 2 * * *" }
+    s3  = { schedule = "0 4 * * *" }
   }
 
   # Repo hooks, so they fire for every plan's backups and forgets as well as the repo's prune and check.
@@ -122,8 +125,8 @@ locals {
           "AWS_SECRET_ACCESS_KEY=${var.secrets.s3_secret_access_key}",
         ]
         autoUnlock = true
-        # every three months on the 1st at 05:00, backups are prunned
-        prunePolicy = { schedule = { cron = "0 5 1 */3 *" }, maxUnusedPercent = 10 }
+        # the 1st of every month at 05:00, after that night s3 backups
+        prunePolicy = { schedule = { cron = "0 5 1 * *" }, maxUnusedPercent = 10 }
         # each month on the 15th at 05:00, a random 5% of backups are downloaded and verified
         checkPolicy = { schedule = { cron = "0 5 15 * *" }, readDataSubsetPercent = 5 }
         hooks       = local.notifications
@@ -139,7 +142,7 @@ locals {
             paths     = p.paths
             excludes  = repo == "s3" ? concat(p.excludes, p.excludes_s3) : p.excludes
             schedule  = { cron = r.schedule }
-            retention = r.retention
+            retention = local.retention
             hooks     = p.hooks
           }
         ]
@@ -151,7 +154,7 @@ locals {
           paths     = p.paths
           excludes  = p.excludes
           schedule  = { cron = "30 4 * * *" }
-          retention = local.repos.s3.retention
+          retention = local.retention
           hooks     = []
         }
       ],

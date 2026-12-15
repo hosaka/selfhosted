@@ -25,7 +25,7 @@ The container talks to the Incus API with its own client certificate ([backups/b
 | Repository | Where | Prune | Check |
 |---|---|---|---|
 | `nas` | the `restic` volume on the `nas` pool, at `/repos/nas` | weekly, Sunday 03:00 | weekly, Sunday 03:30, structure only |
-| `s3` | an S3 bucket | quarterly, on the 1st at 05:00 | monthly, on the 15th at 05:00, reads a random 5% of the data |
+| `s3` | an S3 bucket | monthly, on the 1st at 05:00 | monthly, on the 15th at 05:00, reads a random 5% of the data |
 
 Both prune with `maxUnusedPercent` 10 and share one password. The password, the bucket's URI and its keys are in the `backups` block of the secrets.
 
@@ -33,17 +33,20 @@ Both prune with `maxUnusedPercent` 10 and share one password. The password, the 
 
 Each app that needs to be backed up has a `backups` output listing its applications, their volumes and Postgres instances. [main.tf](../main.tf) merges them into the module's `sources`, which gives every application two plans:
 
-- `<app>-nas` at 02:00, keeping 7 daily, 4 weekly and 6 monthly snapshots
-- `<app>-s3` at 04:00, keeping 7 daily, 4 weekly and 12 monthly snapshots
+- `<app>-nas` at 02:00
+- `<app>-s3` at 04:00
 
-Volumes on the `nas` pool (for example Immich and OpenCloud) go to the `s3` repository only. They are listed in `nas_sources` in [main.tf](../main.tf) and backed up at 04:30, after the applications:
+Volumes on the `nas` pool go to the `s3` repository only. They are listed in `nas_sources` in [main.tf](../main.tf) and backed up at 04:30, after the applications:
 
-- `immich-library-s3`: all of Immich's `/data`
+- `immich-library-s3`: all of Immich `/data`
+- `media-s3`: private media collections
 - `opencloud-files-s3`: personal files from OpenCloud
 
 Backrest runs one task at a time, so the plans queue up and run one after another.
 
-Every application plan excludes common patterns like `logs`, `log`, and `cache`, plus its own excludes from the module outputs.
+Every plan keeps 7 daily, 4 weekly and 4 monthly snapshots and forgets older ones after each backup, so restores can reach about 3 months back.
+
+Every application plan excludes common patterns like `logs`, `log`, and `cache`, plus its own excludes from the module outputs. Paths in `excludes_s3` stay out of the `s3` repository and only go to `nas`.
 
 ### How a backup runs
 
@@ -56,7 +59,7 @@ Application plans run their hooks around restic:
 
 A failing `dump-databases`, `export-linstor` or `mount-clones` cancels the backup. The snapshot makes the copy consistent without having to stop the applications.
 
-The `nas` pool's volumes (`immich`, `opencloud`) are attached read-only and backed up live, without hooks.
+The `nas` pool's volumes are attached read-only and backed up live, without hooks.
 
 ### Not backed up
 
