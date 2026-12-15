@@ -4,6 +4,9 @@ import '../common.just'
 
 just := just_executable() + ' --justfile ' + quote(justfile())
 
+# members whose spare drive goes into LINSTOR, the others run diskless satellites
+linstor_nodes := 'node-1 node-2 node-3'
+
 set working-directory := '..'
 
 [doc('list the steps (default)')]
@@ -200,12 +203,62 @@ server *args: (onpath 'tofu')
 
 [arg('yes', long='yes', value='true', help='Wipe the drives for the LINSTOR pools without asking')]
 [doc('create the LINSTOR storage pools and controller')]
-linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq')
+linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
 
-    NODES=(node-1 node-2 node-3)
+    NODES=({{ linstor_nodes }})
+    {{ just }} bootstrap::_linstor-drives {{ yes }} {{ linstor_nodes }}
+
+    # every member runs a satellite, the ones without a drive for diskless volumes
+    mapfile -t members < <(incus cluster list -f csv -c n)
+    for member in "${members[@]}"; do
+      incus admin os service show linstor --target "$member" \
+        | yq '.config.enabled = true' \
+        | incus admin os service edit linstor --target "$member"
+    done
+
+    # the controller has to run the satellites' LINSTOR version, which the pin keeps through reboots
+    tofu apply -auto-approve -var bootstrap=true -target=null_resource.os_linstor_pin
+    version=$({{ just }} os::_staged node-1)
+    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
+      -target=module.linstor.null_resource.post_linstor_controller
+
+    for node in "${NODES[@]}"; do
+      incus exec linstor-controller -- \
+        linstor storage-pool create zfsthin "$node" nvme nvme/linstor || true
+    done
+
+    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
+      -target=module.linstor.null_resource.post_linstor
+
+[doc("point the cluster remote at every member's URL")]
+remote: (onpath 'incus') (onpath 'tofu')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    # the console prints warnings before the value
+    name=$(tofu console -lock=false 2>/dev/null <<<'var.cluster.name' | tail -n 1 | tr -d '"') || true
+    if [ -z "$name" ]; then
+      error "couldn't read var.cluster, decrypt and init first"
+    fi
+
+    # the client tries the next URL when one is down or presents another certificate, as a node that hasn't
+    # joined yet does, while a name resolving to every node would stop at the first that answers
+    members=$(incus cluster list "$name": -f csv -c u)
+    mapfile -t urls <<<"$members"
+    incus remote set-url "$name" "${urls[@]}"
+    success "the $name remote now uses ${urls[*]}"
+
+# give each member that has no nvme pool yet its spare drive as the LINSTOR nvme pool
+_linstor-drives yes +members: (onpath 'incus') (onpath 'yq') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    NODES=({{ members }})
     yes={{ yes }}
 
     declare -A disks
@@ -274,47 +327,6 @@ linstor yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'yq') (onpath 'jq'
           -d '{"pool": "nvme", "name": "linstor", "use": "linstor"}' || true
       done
     fi
-
-    # every member runs a satellite, the ones without a drive for diskless volumes
-    mapfile -t members < <(incus cluster list -f csv -c n)
-    for member in "${members[@]}"; do
-      incus admin os service show linstor --target "$member" \
-        | yq '.config.enabled = true' \
-        | incus admin os service edit linstor --target "$member"
-    done
-
-    # the controller has to run the satellites' LINSTOR version, which the pin keeps through reboots
-    tofu apply -auto-approve -var bootstrap=true -target=null_resource.os_linstor_pin
-    version=$({{ just }} os::_staged node-1)
-    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
-      -target=module.linstor.null_resource.post_linstor_controller
-
-    for node in "${NODES[@]}"; do
-      incus exec linstor-controller -- \
-        linstor storage-pool create zfsthin "$node" nvme nvme/linstor || true
-    done
-
-    tofu apply -auto-approve -var bootstrap=true -var linstor_controller_version="$version" \
-      -target=module.linstor.null_resource.post_linstor
-
-[doc("point the cluster remote at every member's URL")]
-remote: (onpath 'incus') (onpath 'tofu')
-    #!/usr/bin/env bash
-    set -euo pipefail
-    {{ logger }}
-
-    # the console prints warnings before the value
-    name=$(tofu console -lock=false 2>/dev/null <<<'var.cluster.name' | tail -n 1 | tr -d '"') || true
-    if [ -z "$name" ]; then
-      error "couldn't read var.cluster, decrypt and init first"
-    fi
-
-    # the client tries the next URL when one is down or presents another certificate, as a node that hasn't
-    # joined yet does, while a name resolving to every node would stop at the first that answers
-    members=$(incus cluster list "$name": -f csv -c u)
-    mapfile -t urls <<<"$members"
-    incus remote set-url "$name" "${urls[@]}"
-    success "the $name remote now uses ${urls[*]}"
 
 _flasher-tool: (onpath 'go')
     go install github.com/lxc/incus-os/incus-osd/cmd/flasher-tool@latest
