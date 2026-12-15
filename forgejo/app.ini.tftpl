@@ -2,6 +2,13 @@ APP_NAME = Code
 RUN_MODE = prod
 RUN_USER = git
 
+[cron.cleanup_packages]
+SCHEDULE = @every 12h
+
+[cron.delete_old_actions]
+ENABLED = true
+OLDER_THAN = 8760h
+
 [database]
 DB_TYPE = postgres
 HOST = ${db_host}
