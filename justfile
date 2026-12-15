@@ -158,10 +158,10 @@ prune: (onpath 'incus') (onpath 'jq')
 # restores from the backups
 mod backup 'backups/backup.just'
 
-[arg('files', help='Plaintext files or their .age copies, by default every plaintext edited since it was decrypted')]
+[arg('files', help='Plaintext files or their .age copies, by default every plaintext that differs from its .age copy')]
 [doc('encrypt files to the YubiKeys in recipients.txt')]
 [positional-arguments]
-encrypt *files: (onpath 'age') (onpath 'git')
+encrypt *files: (onpath 'age') (onpath 'age-plugin-yubikey') (onpath 'git')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
@@ -172,30 +172,45 @@ encrypt *files: (onpath 'age') (onpath 'git')
       mapfile -t files < <(git ls-files --cached --others --exclude-standard '*.age' | sed 's/\.age$//')
     fi
 
-    # encrypt and decrypt copy the modification time over, equal times mean the two are in sync
+    # every encrypted file is decrypted again to check it
+    if ! grep -qxFf <(grep '^age1' recipients.txt) <(age-plugin-yubikey --list 2>/dev/null); then
+      error "no YubiKey from recipients.txt is plugged in"
+    fi
+    identities=$(age-plugin-yubikey --identity 2>/dev/null)
+    age_decrypt() { age --decrypt --identity - "$1" <<<"$identities"; }
+
+    # encrypt and decrypt copy the modification time over, when a plaintext and its .age copy differ the newer
+    # one has the changes
     for f in "${files[@]}"; do
       if [ $# -eq 0 ]; then
         # not decrypted in this clone, or state.key which never is
         if [ ! -e "$f" ]; then continue; fi
-        # a newer version came in with git that isn't decrypted yet, encrypting would undo it
-        if [ "$f.age" -nt "$f" ]; then warning "skipped $f: $f.age is newer, decrypt it first"; continue; fi
-        if [ ! "$f" -nt "$f.age" ]; then continue; fi
+        if cmp -s "$f" <(age_decrypt "$f.age"); then continue; fi
+        if [ "$f.age" -nt "$f" ]; then
+          warning "skipped $f: $f.age is newer, decrypt it first"
+          continue
+        fi
       fi
+      if [ ! -f "$f" ]; then error "$f does not exist"; fi
       if ! git check-ignore -q "$f"; then
         error "$f is not ignored by git, add it to .gitignore before encrypting it"
       fi
-      age --encrypt --recipients-file recipients.txt --output "$f.age" "$f"
+      age --encrypt --armor --recipients-file recipients.txt "$f" >"$f.age.tmp"
+      if ! cmp -s "$f" <(age_decrypt "$f.age.tmp"); then
+        rm -f "$f.age.tmp"
+        error "encrypted $f does not decrypt to the same content, left $f.age as it was"
+      fi
+      mv "$f.age.tmp" "$f.age"
       touch -r "$f" "$f.age"
-      info "encrypted $f"
+      success "encrypted $f"
     done
 
-[arg('files', help='Plaintext files or their .age copies, by default every .age file newer than its plaintext')]
+[arg('files', help='Plaintext files or their .age copies, by default every .age file that differs from its plaintext')]
 [doc('decrypt .age files with a plugged in YubiKey')]
 [positional-arguments]
 decrypt *files: (onpath 'age') (onpath 'age-plugin-yubikey') (onpath 'git')
     #!/usr/bin/env bash
     set -euo pipefail
-    umask 077
     {{ logger }}
 
     if [ $# -gt 0 ]; then
@@ -204,20 +219,39 @@ decrypt *files: (onpath 'age') (onpath 'age-plugin-yubikey') (onpath 'git')
       mapfile -t files < <(git ls-files --cached --others --exclude-standard '*.age' | sed 's/\.age$//')
     fi
 
+    if ! grep -qxFf <(grep '^age1' recipients.txt) <(age-plugin-yubikey --list 2>/dev/null); then
+      error "no YubiKey from recipients.txt is plugged in"
+    fi
     identities=$(age-plugin-yubikey --identity 2>/dev/null)
-    if [[ $identities != *AGE-PLUGIN-YUBIKEY-* ]]; then error "no YubiKey with an age identity is plugged in"; fi
+    age_decrypt() { age --decrypt --identity - "$1" <<<"$identities"; }
 
     for f in "${files[@]}"; do
-      # only state.key.sh decrypts it, and never to disk
-      if [ "$f" = state.key ]; then continue; fi
-      if [ $# -eq 0 ] && [ -e "$f" ]; then
-        if [ "$f" -nt "$f.age" ]; then warning "skipped $f: it has changes, encrypt it first"; continue; fi
-        if [ ! "$f.age" -nt "$f" ]; then continue; fi
+      if [ ! -f "$f.age" ]; then error "$f.age does not exist"; fi
+      # `-decrypt` in .gitattributes keeps a secret off the disk, it's only ever decrypted where it's used
+      if grep -q ': unset$' < <(git check-attr decrypt -- "$f.age"); then
+        if [ $# -gt 0 ]; then error "$f is only kept encrypted (-decrypt in .gitattributes)"; fi
+        continue
       fi
-      age --decrypt --identity - --output "$f" "$f.age" <<<"$identities"
+      if ! git check-ignore -q "$f"; then
+        error "$f is not ignored by git, add it to .gitignore before decrypting it"
+      fi
+      if [ $# -eq 0 ] && [ -e "$f" ]; then
+        if cmp -s "$f" <(age_decrypt "$f.age"); then continue; fi
+        if [ "$f" -nt "$f.age" ]; then
+          warning "skipped $f: it has changes, encrypt it first"
+          continue
+        fi
+      fi
+      # mktemp creates it 600, the decrypted content is never readable by others
+      tmp=$(mktemp "$f.XXXXXX")
+      if ! age_decrypt "$f.age" >"$tmp"; then
+        rm -f "$tmp"
+        error "could not decrypt $f"
+      fi
+      mv "$tmp" "$f"
       touch -r "$f.age" "$f"
-      info "decrypted $f"
+      success "decrypted $f"
     done
 
-# values for new services, OIDC clients and users, and new YubiKeys
+# values for new services, OIDC clients and users
 mod new 'new.just'

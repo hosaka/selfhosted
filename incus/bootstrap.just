@@ -30,7 +30,7 @@ passphrase: (onpath 'age') (onpath 'openssl')
     fi
 
     # piped straight into age, the passphrase is never shown or written to disk
-    openssl rand -base64 48 | tr -d '\n' | age --encrypt --recipients-file recipients.txt --output state.key.age
+    openssl rand -base64 48 | tr -d '\n' | age --encrypt --armor --recipients-file recipients.txt --output state.key.age
     success "created state.key.age"
 
 [arg('node', help='Node to build the image for, a directory in incus/ with its seed files, every incus/node-* when empty')]

@@ -1,4 +1,4 @@
-# Generates values for new services, OIDC clients and users, and adds YubiKeys.
+# Generates values for new services, OIDC clients and users.
 
 import 'common.just'
 
@@ -174,60 +174,3 @@ invite username: (onpath 'tofu') (onpath 'curl') (onpath 'jq')
       error "Authelia didn't send the email: $response"
     fi
     success "emailed $username the link to choose their password, valid for a day"
-
-[doc('add a plugged in YubiKey to recipients.txt and re-encrypt every .age file')]
-key: (onpath 'age') (onpath 'age-plugin-yubikey') (onpath 'git')
-    #!/usr/bin/env bash
-    set -euo pipefail
-    {{ logger }}
-
-    # the plugged in YubiKeys' recipients that aren't listed yet
-    recipients=() labels=() listed=false
-    serial='' slot='' name='' pin='' touch=''
-    while IFS= read -r line; do
-      case $line in
-        '#'*'Serial: '*) serial=${line#*Serial: } serial=${serial%%,*} slot=${line##*Slot: } ;;
-        '#'*'Name: '*) name=${line#*Name: } ;;
-        '#'*'PIN policy: '*) pin=${line#*PIN policy: } pin=${pin%% *} ;;
-        '#'*'Touch policy: '*) touch=${line#*Touch policy: } touch=${touch%% *} ;;
-        age1yubikey1*)
-          if grep -qxF "$line" recipients.txt; then
-            listed=true
-          else
-            recipients+=("$line")
-            labels+=("YubiKey $serial slot $slot: $name (PIN ${pin,,}, touch ${touch,,})")
-          fi
-          ;;
-      esac
-    done < <(age-plugin-yubikey --list 2>/dev/null)
-
-    if [ ${#recipients[@]} -eq 0 ] && ! $listed; then
-      error "no YubiKey with an age identity is plugged in, age-plugin-yubikey --generate sets one up"
-    fi
-    if ! $listed; then
-      error "plug in a YubiKey from recipients.txt as well, re-encrypting needs one to decrypt"
-    fi
-
-    if [ ${#recipients[@]} -eq 0 ]; then
-      info "every plugged in YubiKey is already in recipients.txt"
-      yono "re-encrypt every .age file to recipients.txt as it is?" || exit 1
-    else
-      for i in "${!labels[@]}"; do printf '%2d) %s\n' $((i + 1)) "${labels[i]}"; done
-      read -rp "add which one to recipients.txt and re-encrypt every .age file? [1-${#recipients[@]}, enter cancels] " n
-      if ! [[ $n =~ ^[0-9]+$ ]] || ((n < 1 || n > ${#recipients[@]})); then exit 1; fi
-      echo "${recipients[n - 1]}" >>recipients.txt
-      success "added ${labels[n - 1]}"
-    fi
-
-    mapfile -t files < <(git ls-files --cached --others --exclude-standard '*.age')
-    identities=$(age-plugin-yubikey --identity 2>/dev/null)
-
-    for f in "${files[@]}"; do
-      # from one age straight into the other, the plaintext never touches the disk
-      age --decrypt --identity - "$f" <<<"$identities" \
-        | age --encrypt --recipients-file recipients.txt --output "$f.tmp"
-      # keep the modification time, encrypt and decrypt compare it with the plaintext's
-      touch -r "$f" "$f.tmp"
-      mv "$f.tmp" "$f"
-      info "re-encrypted $f"
-    done
