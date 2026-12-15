@@ -1,12 +1,13 @@
 locals {
   # every MAC address literal in the configuration plus the OVN ones,
   # instances pin them with hwaddr to keep their IPs across replacements.
-  # test/ is the test harness' own configuration and its staged copy of this one
+  # test/ is the test harness' own configuration and its staged copy of this one,
+  # hidden directories hold more copies (.terraform modules, git worktrees inside same dir)
   pinned_hwaddrs = concat(
     flatten([
       for f in fileset(path.root, "**/*.tf") : [
         for m in regexall("\"((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\"", lower(file("${path.root}/${f}"))) : m[0]
-      ] if !startswith(f, ".terraform/") && !startswith(f, "test/")
+      ] if !startswith(f, ".") && !startswith(f, "test/")
     ]),
     flatten([for m in values(var.addresses) : [for a in values(m) : lower(a.hwaddr)]]),
   )
