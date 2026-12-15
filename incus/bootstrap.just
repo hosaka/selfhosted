@@ -281,6 +281,11 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
         error "$member runs LINSTOR $node_linstor but the controller runs $cluster_linstor, $forward"
       fi
 
+      {{ just }} bootstrap::_member-config "$cluster" "$(jq -c .config <<<"$info")" >/dev/null
+      if [ "$yes" != true ] && ! yono "join $member to $cluster? anything Incus has on it is lost"; then
+        error "didn't join $member"
+      fi
+
       incus query "$member:/os/1.0/services/linstor" | jq -c '{config: (.config | .enabled = true)}' |
         incus query -X PUT "$member:/os/1.0/services/linstor" --data-file - >/dev/null
       incus config set "$member": \
@@ -298,7 +303,7 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
         sleep 3
       done
 
-      {{ just }} bootstrap::_join {{ node }} "$yes"
+      {{ just }} bootstrap::_join {{ node }} true
     fi
 
     if [[ " {{ linstor_nodes }} " == *" $member "* ]]; then
@@ -431,6 +436,18 @@ _node node: (onpath 'tofu') (onpath 'jq')
     fi
     echo "$info"
 
+# the cluster's per-member config, answered by key from the tofu config's answers, never by the order the CLI would
+# ask in, keys the tofu config leaves out stay empty as the CLI allows
+[no-exit-message]
+_member-config cluster answers: (onpath 'incus') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    incus query {{ quote(cluster + ':/1.0/cluster') }} | jq -c --argjson answers {{ quote(answers) }} '
+      (.member_config // []) | map(. as $key | ($answers[$key.entity][$key.name] // null) as $answer
+        | if $answer == null
+          then error("the cluster asks for \($key.key) of \($key.entity) \($key.name), the tofu config has no answer")
+          else .value = ($answer[$key.key] // "") end)'
+
 # join a node to the cluster through the API, answering the per-member questions from the tofu config, the node has
 # to be a remote named after its member name
 _join node yes: (onpath 'incus') (onpath 'jq') (onpath 'base64')
@@ -441,6 +458,7 @@ _join node yes: (onpath 'incus') (onpath 'jq') (onpath 'base64')
     info=$({{ just }} bootstrap::_node {{ node }})
     cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") address=$(jq -r .address <<<"$info")
     yes={{ yes }}
+    member_config=$({{ just }} bootstrap::_member-config "$cluster" "$(jq -c .config <<<"$info")")
 
     if [ "$yes" != true ] && ! yono "join $member to $cluster? anything Incus has on it is lost"; then
       error "didn't join $member"
@@ -460,13 +478,6 @@ _join node yes: (onpath 'incus') (onpath 'jq') (onpath 'base64')
     if [ "$(jq -r .fingerprint <<<"$decoded")" != "$(jq -r .environment.certificate_fingerprint <<<"$server")" ]; then
       error "the join token for $member doesn't carry the certificate of $cluster"
     fi
-
-    # by key, never by the order the CLI would ask in, keys the tofu config leaves out stay empty as the CLI allows
-    member_config=$(incus query "$cluster:/1.0/cluster" | jq -c --argjson answers "$(jq -c .config <<<"$info")" '
-      (.member_config // []) | map(. as $key | ($answers[$key.entity][$key.name] // null) as $answer
-        | if $answer == null
-          then error("the cluster asks for \($key.key) of \($key.entity) \($key.name), the tofu config has no answer")
-          else .value = ($answer[$key.key] // "") end)')
 
     # the environment and stdin keep the token out of the process list
     if ! TOKEN=$token jq -n --arg name "$member" --arg address "$address:8443" \
