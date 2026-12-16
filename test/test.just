@@ -395,12 +395,7 @@ snapshot name: _out
     keep_overlay_edits
     mapfile -t all < <(incus list local: -f csv -c n)
     mapfile -t running < <(running_vms)
-    # all members from the same moment, the cluster database, OVN's raft and LINSTOR expect that
-    if [ ${#running[@]} -gt 0 ] && ! incus stop "${running[@]}" --timeout 300; then
-      # stop refuses a stopped VM, and the VMs that did stop in time are
-      mapfile -t stuck < <(running_vms)
-      if [ ${#stuck[@]} -gt 0 ]; then incus stop "${stuck[@]}" --force; fi
-    fi
+    stop_vms
     # snapshot create reads its config from stdin whenever that isn't a terminal, and waits for its end
     for vm in "${all[@]}"; do incus snapshot create "local:$vm" "$name" --reuse < /dev/null; done
     mapfile -t volumes < <(disks)
@@ -460,6 +455,48 @@ restore name: _out && wait
     mapfile -t installed < <(find "$out/installed" -mindepth 1 -maxdepth 1 -printf 'local:%f\n')
     if [ ${#installed[@]} -gt 0 ]; then incus start "${installed[@]}"; fi
     info "restored snapshot '$name'"
+
+[doc('stop every VM and the tofu providers a killed run left behind, until start')]
+stop: _out
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    out={{ quote(test_out) }}
+    {{ vms }}
+
+    stop_vms
+    success "every VM is stopped"
+
+    # a tofu killed mid-run leaves its providers running, with no tofu running in the test none of them is needed
+    in_test() {
+      while read -r pid; do
+        if [[ $(readlink "/proc/$pid/cwd" 2>/dev/null) == "$out"/* ]]; then echo "$pid"; fi
+      done
+    }
+    mapfile -t tofu < <(pgrep -x tofu | in_test)
+    mapfile -t providers < <(pgrep -f /terraform-provider- | in_test)
+    if [ ${#tofu[@]} -gt 0 ]; then
+      warning "tofu still runs in the test environment, its providers stay"
+    elif [ ${#providers[@]} -gt 0 ]; then
+      kill "${providers[@]}"
+      info "stopped ${#providers[@]} providers a killed tofu left behind"
+    fi
+
+[doc('start the installed VMs that are stopped, wait until ready')]
+start: _out && wait
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    out={{ quote(test_out) }}
+    {{ vms }}
+
+    # a lost node isn't installed and stays stopped
+    mkdir -p "$out/installed"
+    stopped=()
+    while IFS= read -r -d '' vm; do
+      if [ "$(vm_status "$vm")" != RUNNING ]; then stopped+=("local:$vm"); fi
+    done < <(find "$out/installed" -mindepth 1 -maxdepth 1 -printf '%f\0')
+    if [ ${#stopped[@]} -gt 0 ]; then incus start "${stopped[@]}"; fi
 
 [doc('delete the VMs, their disks, the network, the pool, the project and TEST_OUT, except the cached IncusOS image')]
 down:

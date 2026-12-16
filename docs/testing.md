@@ -89,6 +89,12 @@ just test restore bootstrapped
 
 Both stop every VM first. A restore refuses when a VM or disk lacks the snapshot, which happens when a change to the VM config replaced it since. A restore leaves a VM that wasn't installed when the snapshot was taken, a lost node or the spare, as it is and stopped.
 
+To free the memory while the test cluster isn't needed, stop every VM, along with any tofu providers a killed test run left behind. `start` brings the installed VMs back as they were and waits until the cluster is ready:
+```bash
+just test stop
+just test start
+```
+
 ## Scenarios
 
 The rehearsals of [maintenance.md](maintenance.md), scripted in [test/scenario.just](../test/scenario.just). Each starts from a snapshot, runs the runbook's steps unattended and checks the outcome, and stops at the first check that fails, leaving the test cluster as it was for a look. A probe container with a `linstor` volume stands in for an app: its marker file has to survive, and it has to reach the test LAN's gateway through OVN wherever it runs.

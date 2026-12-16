@@ -9,6 +9,17 @@ export INCUS_CONF=$out/incus INCUS_PROJECT=selfhosted-test
 vm_status() { incus list local: -f csv -c n,s | awk -F, -v vm="$1" '$1 == vm { print $2 }'; }
 running_vms() { incus list local: -f csv -c n,s | awk -F, '$2 == "RUNNING" { print "local:" $1 }'; }
 
+# all members from the same moment, the cluster database, OVN's raft and LINSTOR expect that
+stop_vms() {
+  local running stuck
+  mapfile -t running < <(running_vms)
+  if [ ${#running[@]} -gt 0 ] && ! incus stop "${running[@]}" --timeout 300; then
+    # stop refuses a stopped VM, and the VMs that did stop in time are
+    mapfile -t stuck < <(running_vms)
+    if [ ${#stuck[@]} -gt 0 ]; then incus stop "${stuck[@]}" --force; fi
+  fi
+}
+
 # the VMs' extra disks, instance snapshots leave attached volumes out
 disks() { incus storage volume list local:selfhosted-test type=custom -f csv -c n; }
 
