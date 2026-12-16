@@ -352,6 +352,100 @@ join node yes='false': (onpath 'incus') (onpath 'jq')
     {{ just }} bootstrap remote
     success "$member is in $cluster, run a plain tofu apply to import its pools and networks"
 
+[arg('node', pattern='node-[0-9]+', help='Node to remove, a directory in incus/')]
+[arg('yes', long='yes', value='true', help='Remove it from the cluster without asking')]
+[doc("remove a node that's lost for good from the cluster, the tofu state, OVN and LINSTOR, again until all is done")]
+remove node yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'jq')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+
+    # the console prints warnings before the value
+    info=$(tofu console -lock=false 2>/dev/null <<'EOF' | tail -n 1 | jq -r . 2>/dev/null
+    jsonencode({
+      cluster = var.cluster.name
+      member  = local.nodes["{{ node }}"].name
+      central = try(var.ovn.central["{{ node }}"], "")
+    })
+    EOF
+    ) || true
+    if ! jq -e .member <<<"${info:-null}" >/dev/null; then
+      error "couldn't read {{ node }}, it needs a directory in incus/, decrypt and init first"
+    fi
+    cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") central=$(jq -r .central <<<"$info")
+    yes={{ yes }}
+
+    status=$(incus cluster list "$cluster": -f csv -c n,s | awk -F, -v m="$member" '$1 == m { print $2 }')
+    if [ -n "$status" ] && [ "$status" != OFFLINE ]; then
+      error "$member is $status, only an OFFLINE node that won't come back gets removed"
+    elif [ -n "$status" ]; then
+      if [ "$yes" != true ] &&
+        ! yono "remove $member from $cluster? every instance and local volume Incus had on it is deleted"; then
+        error "didn't remove $member"
+      fi
+      incus cluster remove --force --yes "$cluster:$member"
+      {{ just }} bootstrap remote
+    fi
+
+    # refreshing them fails without the member, and destroying a *_per_node entry would delete the whole pool or network
+    state=$(tofu state list)
+    mapfile -t entries < <(grep -F "[\"$member\"]" <<<"$state" || true)
+    if [ ${#entries[@]} -gt 0 ]; then tofu state rm "${entries[@]}"; fi
+
+    running=$(incus list "$cluster": -f json ovn-central- | jq -c '[.[] | select(.status == "Running")
+      | {name, addresses: [.state.network[]?.addresses[]?.address]}]')
+    through=$(jq -r '.[0].name // empty' <<<"$running")
+    if [ -z "$through" ]; then error "no OVN central is running"; fi
+    ovn() { incus exec "$cluster:$through" -- "$@"; }
+
+    # the raft clusters keep waiting for the lost central, until a new one takes its address after the config moved it
+    if [ -n "$central" ] && ! jq -e --arg a "$central" 'any(.[]; .addresses | index($a))' <<<"$running" >/dev/null; then
+      for db in nb:OVN_Northbound:6643 sb:OVN_Southbound:6644; do
+        IFS=: read -r short name port <<<"$db"
+        ctl=/var/run/ovn/ovn${short}_db.ctl
+        status=$(ovn ovs-appctl -t "$ctl" cluster/status "$name")
+        if grep -qF "tcp:$central:$port" <<<"$status"; then
+          ovn ovs-appctl -t "$ctl" cluster/kick "$name" "tcp:$central:$port"
+          info "kicked $member's central from $name"
+        fi
+      done
+    fi
+    # with the central already moved in the config, its address no longer says which raft server was the node's
+    for db in nb:OVN_Northbound:6643 sb:OVN_Southbound:6644; do
+      IFS=: read -r short name port <<<"$db"
+      ctl=/var/run/ovn/ovn${short}_db.ctl
+      status=$(ovn ovs-appctl -t "$ctl" cluster/status "$name")
+      mapfile -t servers < <(grep -oE "tcp:[0-9.]+:$port" <<<"$status" | sort -u)
+      for server in "${servers[@]}"; do
+        address=${server#tcp:}
+        if ! jq -e --arg a "${address%:*}" 'any(.[]; .addresses | index($a))' <<<"$running" >/dev/null; then
+          warning "$name still lists $server, which no running central has, kick it if it won't come back:"
+          warning "incus exec $cluster:$through -- ovs-appctl -t $ctl cluster/kick $name $server"
+        fi
+      done
+    done
+
+    # its chassis keeps the node's address, and a rebuilt node can't register its own until it's gone
+    chassis=$(ovn ovn-sbctl --no-leader-only --format=json --columns=name,hostname list Chassis |
+      jq -r --arg m "$member" '.data[] | select(.[1] == $m or (.[1] | startswith($m + "."))) | .[0]')
+    for name in $chassis; do
+      ovn ovn-sbctl --no-leader-only chassis-del "$name"
+      info "deleted $member's OVN chassis"
+    done
+
+    left="point every target in main.tf and storage_volumes.tf away from $member"
+    if [ -n "$central" ]; then left+=", move its central in ovn.central to the member without one"; fi
+    if ! nodes=$(incus exec "$cluster:linstor-controller" -- linstor -m --output-version v1 node list 2>/dev/null); then
+      warning "the LINSTOR controller doesn't answer, run this again once it's back, to tell LINSTOR $member is lost"
+      info "left to you: $left, then apply"
+      exit 0
+    fi
+    if jq -e --arg m "$member" '.[0] | any(.name == $m)' <<<"$nodes" >/dev/null; then
+      incus exec "$cluster:linstor-controller" -- linstor node lost "$member"
+    fi
+    success "$member is out of $cluster, its tofu state, OVN and LINSTOR"
+    info "left to you: $left, then apply"
+
 [doc("point the cluster remote at every member's URL")]
 remote: (onpath 'incus') (onpath 'tofu')
     #!/usr/bin/env bash

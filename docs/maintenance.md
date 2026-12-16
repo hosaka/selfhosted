@@ -64,37 +64,22 @@ This has been rehearsed in the [test harness](testing.md), losing node-1 and reb
 
 A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because it lists every node. tofu can't plan until the node is back or has left the cluster.
 
-If it won't come back, remove it from the cluster and from the `cluster` remote's URLs:
+If it won't come back, remove it:
 ```bash
-incus cluster remove --force node-n
-just bootstrap remote
+just bootstrap remove node-n
 ```
 
-That deletes every instance Incus had on it. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's own pools (`local`, and `nas` and `ssd` on node-4) is gone and comes back from [backups](backups.md).
+It asks first, then takes the node out of the cluster and the `cluster` remote's URLs, drops its entries from the tofu state, removes its OVN central from the OVN databases and its OVN chassis, and tells LINSTOR the node is lost. Running it again does whatever is left.
 
-The tofu state still holds the node's entries in the per-node resources. Refreshing some of them fails now that the member is gone, and the ones with a destroy step would run it against the missing member. Drop them all from the state instead of letting tofu destroy them, for a `*_per_node` pool or network the provider would delete the whole pool or network:
-```bash
-tofu state list | grep -F '["node-n"]' | xargs -d '\n' tofu state rm
-```
+Leaving the cluster deletes every instance Incus had on the node. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's own pools (`local`, and `nas` and `ssd` on node-4) is gone and comes back from [backups](backups.md). The node's entries in the per-node resources leave the tofu state instead of being destroyed: refreshing some of them fails without the member, the ones with a destroy step would run it against the missing member, and destroying a `*_per_node` pool or network would delete the whole pool or network.
 
-Then point everything that names the node at another one: every `target` in [main.tf](../main.tf), and for node-4 the volumes in [storage_volumes.tf](../storage_volumes.tf). Every node is an OVN chassis and three of them run the OVN central database, see [OVN](#ovn) for both. Apply, and the instances come back on their new nodes with their `linstor` volumes attached. LINSTOR keeps listing the node and its replicas until it's told the node is lost:
-```bash
-incus exec linstor-controller -- linstor node lost node-n
-```
-
-The `linstor` volumes run on the replicas left until the node is rebuilt, see [Rebuilding a Node](#rebuilding-a-node).
+Then point everything that names the node at another one: every `target` in [main.tf](../main.tf), and for node-4 the volumes in [storage_volumes.tf](../storage_volumes.tf). If it ran an OVN central, move it as in [OVN](#ovn). Apply, and the instances come back on their new nodes with their `linstor` volumes attached. The `linstor` volumes run on the replicas left until the node is rebuilt, see [Rebuilding a Node](#rebuilding-a-node).
 
 ### OVN
 
-OVN keeps a lost node's chassis registered with the node's address, and a rebuilt node can't register its own at the same address until it's gone. Find it by its hostname and delete it:
-```bash
-incus exec ovn-central-2 -- ovn-sbctl --no-leader-only --columns=name,hostname list Chassis
-incus exec ovn-central-2 -- ovn-sbctl --no-leader-only chassis-del <name>
-```
+Every node is an OVN chassis. The OVN router's LAN side runs on one node and moves to another on its own when that node is lost, every node is a candidate. A lost node's chassis stays registered with the node's address, and a rebuilt node can't register its own until it's gone, so `just bootstrap remove` deletes it.
 
-The OVN router's LAN side runs on one node and moves to another on its own when that node is lost, every node is a candidate.
-
-The OVN central database runs on three nodes and needs two of them to agree. A lost node's central moves to the node that has none, node-4 today, and keeps its address. For node-1, in [environment.auto.tfvars](../environment.auto.tfvars):
+The OVN central database runs on three nodes and needs two of them to agree. `just bootstrap remove` removes a lost node's central from both databases through one of the others, at the address `ovn.central` gives it. The central then moves to the node that has none, node-4 today, and keeps its address. Move it only after `just bootstrap remove` ran. Moved before, `remove` can no longer tell which raft server was the node's, and prints the kick commands for every server no running central has instead. For node-1, in [environment.auto.tfvars](../environment.auto.tfvars):
 ```hcl
   central = {
     node-2 = "10.10.0.242"
@@ -103,19 +88,13 @@ The OVN central database runs on three nodes and needs two of them to agree. A l
   }
 ```
 
-Before applying, remove the lost central from both databases through one of the others:
-```bash
-incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnnb_db.ctl cluster/kick OVN_Northbound tcp:10.10.0.241:6643
-incus exec ovn-central-2 -- ovs-appctl -t /var/run/ovn/ovnsb_db.ctl cluster/kick OVN_Southbound tcp:10.10.0.241:6644
-```
-
 The apply creates the new central, which joins the existing databases through one of the other members (see [ovn/central.tf](../ovn/central.tf)). The addresses stay the same, so the chassis and the node seeds don't change. A rebuilt node doesn't get its central back, it's the spare from then on.
 
 ### node-1
 
 Two things on node-1 need more than a new `target`:
 
-- `linstor-controller`: no `linstor` volume can attach anywhere until it runs again. Change `linstor_target`, apply only the controller with `tofu apply -target=module.linstor.incus_instance.linstor_controller`, restore it as in [Restores](backups.md#restores), then apply the rest. The controller depends on the OVN network through the default profile, so that first apply makes the [OVN](#ovn) changes too. Edit the config for them before it.
+- `linstor-controller`: no `linstor` volume can attach anywhere until it runs again, and `just bootstrap remove` can't tell LINSTOR the node is lost before that. Change `linstor_target`, apply only the controller with `tofu apply -target=module.linstor.incus_instance.linstor_controller`, restore it as in [Restores](backups.md#restores), run `just bootstrap remove node-1` again, then apply the rest. The controller depends on the OVN network through the default profile, so that first apply makes the [OVN](#ovn) changes too. Edit the config for them before it.
 - `nut`: move the UPS's USB cable to another node and point the `ups` module's `target` and `cluster_address` at it.
 
 ### Rebuilding a Node
