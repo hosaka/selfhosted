@@ -15,12 +15,19 @@ restore volume snapshot: (onpath 'incus')
     incus exec -t backrest -- restore-volume {{ volume }} {{ snapshot }}
 
 [arg('snapshot', help='Snapshot ID from the Backrest UI, or latest')]
+[arg('file', long='file', help='A database export on this machine, to restore instead of a snapshot')]
 [confirm("Overwrite the LINSTOR controller's database? Incus can't manage LINSTOR volumes until it runs again.")]
-[doc('overwrite the LINSTOR controller database with a snapshot from the nas repo')]
-restore-linstor snapshot: (onpath 'incus')
+[doc('overwrite the LINSTOR controller database with a snapshot from the nas repo, or an export')]
+restore-linstor snapshot='' file='': (onpath 'incus')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
+    snapshot={{ quote(snapshot) }} file={{ quote(file) }}
+    if [ -n "$snapshot" ] && [ -n "$file" ]; then error "restore a snapshot or --file, not both"; fi
+    if [ -z "$snapshot" ] && [ -z "$file" ]; then error "restore a snapshot, latest, or --file with an export"; fi
+    # recipes run in backups/, a relative path is meant from where just was run
+    if [ -n "$file" ] && [[ $file != /* ]]; then file={{ quote(invocation_directory()) }}/$file; fi
+    if [ -n "$file" ] && [ ! -s "$file" ]; then error "$file is missing or empty"; fi
     ctl() { incus exec linstor-controller -- "$@"; }
     member=$(incus list -f csv -c n,L | awk -F, '$1 == "linstor-controller" { print $2 }')
     [ -n "$member" ] || error "there is no linstor-controller instance"
@@ -38,12 +45,17 @@ restore-linstor snapshot: (onpath 'incus')
     }
     apt_install --download-only
 
-    info "copying the database export from the {{ snapshot }} snapshot of the nas repo"
-    if ! incus exec backrest -- env RESTIC_PASSWORD_FILE=/etc/backrest/restic.password restic -r /repos/nas \
-        dump {{ quote(snapshot) }} --tag plan:linstor-nas /var/lib/backup/db/linstor-controller.json \
-        | ctl sh -c 'cat > /var/lib/linstor/restore.json' || ! ctl test -s /var/lib/linstor/restore.json; then
-      ctl rm -f /var/lib/linstor/restore.json
-      error "the {{ snapshot }} snapshot has no LINSTOR database export"
+    if [ -n "$file" ]; then
+      info "copying the database export from $file"
+      ctl sh -c 'cat > /var/lib/linstor/restore.json' <"$file"
+    else
+      info "copying the database export from the $snapshot snapshot of the nas repo"
+      if ! incus exec backrest -- env RESTIC_PASSWORD_FILE=/etc/backrest/restic.password restic -r /repos/nas \
+          dump "$snapshot" --tag plan:linstor-nas /var/lib/backup/db/linstor-controller.json \
+          | ctl sh -c 'cat > /var/lib/linstor/restore.json' || ! ctl test -s /var/lib/linstor/restore.json; then
+        ctl rm -f /var/lib/linstor/restore.json
+        error "the $snapshot snapshot has no LINSTOR database export"
+      fi
     fi
 
     info "stopping the controller, snapshotting it as before-restore and installing LINSTOR $version"

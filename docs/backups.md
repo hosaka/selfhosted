@@ -117,7 +117,12 @@ This installs the satellites' LINSTOR version in `linstor-controller`, snapshots
 
 To move the controller to another member, set `linstor_target` in [main.tf](../main.tf) and apply. tofu stops the controller, moves it with its database and starts it again, so there's nothing to restore. Instances on the `linstor` pool can't start or stop until it's back. It keeps its address thanks to its pinned MAC and the router's static lease.
 
-When its member is gone, that member has to leave the cluster first with `incus cluster remove --force`, because tofu needs every member online. That deletes the controller along with everything else on the member, so after setting `linstor_target` the apply creates a new one, which comes up installed but stopped. Restore it as above. Anything else that replaces the controller, a new image for example, leaves it stopped the same way. Run the `linstor-nas` plan in the Backrest UI before such an apply while the controller still works.
+When its member is gone, that member has to leave the cluster first with `just bootstrap remove`, see [Losing a Node](maintenance.md#losing-a-node), because tofu needs every member online. That deletes the controller along with everything else on the member, so after setting `linstor_target` the apply creates a new one, which comes up installed but stopped. Restore it as above, or from an export copied out of a repository by hand:
+```bash
+just backup restore-linstor --file linstor-controller.json
+```
+
+Anything else that replaces the controller, a new image for example, leaves it stopped the same way. Run the `linstor-nas` plan in the Backrest UI before such an apply while the controller still works.
 
 **From the `s3` repository**
 
