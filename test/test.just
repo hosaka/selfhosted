@@ -2,6 +2,9 @@
 
 import '../common.just'
 
+# the rehearsals of maintenance.md, run unattended
+mod scenario 'scenario.just'
+
 set working-directory := '..'
 
 # everything a test run writes, TEST_OUT moves it out of the checkout
@@ -10,6 +13,10 @@ test_out := absolute_path(env('TEST_OUT', module_directory() / 'out'))
 test_env := 'out=' + quote(test_out) + "\n" + '. ' + quote(source_directory() / 'env.sh')
 overlay := 'out=' + quote(test_out) + "\n" + '. ' + quote(source_directory() / 'overlay.sh')
 vms := 'out=' + quote(test_out) + "\n" + '. ' + quote(source_directory() / 'vms.sh')
+
+# what the bootstraps leave out, the infra modules the test cluster runs
+targets := '-target=null_resource.post_server -target=null_resource.os_kernel -target=null_resource.os_linstor_pin' + \
+  ' -target=module.linstor -target=module.ovn'
 
 [doc('list the recipes (default)')]
 @help:
@@ -27,7 +34,8 @@ up: host vm stage
 
     in_test_env tofu init -input=false >/dev/null
 
-    mapfile -t nodes < <(incus list local: -f csv -c n)
+    # a spare's directory is rendered aside, it joins only when a scenario adds it
+    mapfile -t nodes < <(find "$out/rendered/incus" -mindepth 1 -maxdepth 1 -name 'node-*' -printf '%f\n' | sort)
     for node in "${nodes[@]}"; do test_just install "$node"; done
     test_just wait
 
@@ -194,6 +202,16 @@ stage: _out (onpath 'git') (onpath 'rsync')
           if [ -e "$file" ] || [ -L "$file" ]; then printf '%s\0' "$file"; fi
         done \
       | rsync -a --from0 --files-from=- ./ "$staging/"
+    # a scenario's edits to tracked files, replayed onto the checkout's version, which may have changed since
+    mkdir -p "$out/edits"
+    while IFS= read -r -d '' script; do
+      file=${script#./}
+      file=${file%.sed}
+      if sed -f "$out/edits/$script" "$staging/$file" | cmp -s - "$staging/$file"; then
+        error "$out/edits/$file.sed changes nothing in the checkout's $file anymore"
+      fi
+      sed -i -f "$out/edits/$script" "$staging/$file"
+    done < <(cd "$out/edits" && find . -name '*.sed' -print0)
     while IFS= read -r -d '' file; do
       file=${file#./}
       mkdir -p "$(dirname "$staging/$file")"
@@ -229,10 +247,19 @@ apply: stage (onpath 'tofu')
     set -euo pipefail
     {{ test_env }}
 
-    in_test_env tofu apply -auto-approve -input=false -target=null_resource.post_server \
-      -target=null_resource.os_kernel -target=null_resource.os_linstor_pin -target=module.linstor -target=module.ovn
+    in_test_env tofu apply -auto-approve -input=false {{ targets }}
 
-[arg('node', help='VM to install, node-1 to node-4')]
+[arg('args', help='More tofu plan arguments, like -detailed-exitcode')]
+[doc('plan what apply would change in the staged copy')]
+[positional-arguments]
+plan *args: stage (onpath 'tofu')
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ test_env }}
+
+    in_test_env tofu plan -input=false {{ targets }} "$@"
+
+[arg('node', help='VM to install, node-1 to node-5')]
 [doc('install IncusOS on a VM from an image built with its test seeds, once')]
 install node: _out
     #!/usr/bin/env bash
@@ -247,15 +274,18 @@ install node: _out
       exit 0
     fi
 
-    {{ just_executable() }} --justfile {{ quote(justfile()) }} test _image
-    image=$(find "$out/cache" -name 'IncusOS_*.img' -print -quit)
+    image=$({{ just_executable() }} --justfile {{ quote(justfile()) }} test _image)
     {{ just_executable() }} --justfile {{ quote(justfile()) }} test run just bootstrap image "$node" --image "$image"
     mkdir -p "$out/images"
     mv "$out/root/incus-os-$node.img" "$out/images/$node.img"
 
-    # a fresh disk, TPM and firmware, IncusOS refuses to install over an earlier attempt
-    {{ just_executable() }} --justfile {{ quote(justfile()) }} test vm \
-      apply -auto-approve "-replace=incus_instance.node[\"$node\"]"
+    # a blank disk, TPM and firmware, IncusOS refuses to install over an earlier attempt
+    {{ just_executable() }} --justfile {{ quote(justfile()) }} test vm
+    if [ "$(vm_status "$node")" = RUNNING ]; then incus stop "local:$node" --force; fi
+    incus snapshot restore "local:$node" empty
+    # the restore brings back the config the VM was created with, and the VM config never updates secure boot
+    {{ just_executable() }} --justfile {{ quote(justfile()) }} test vm
+    incus config set "local:$node" security.secureboot="${TEST_SECUREBOOT:-false}"
     incus config device add "local:$node" install disk \
       source="$out/images/$node.img" io.bus=usb boot.priority=10
     incus start "local:$node"
@@ -271,6 +301,21 @@ install node: _out
     mkdir -p "$out/installed"
     touch "$out/installed/$node"
     success "$node is installed"
+
+[arg('node', help='VM to lose, node-1 to node-5')]
+[doc('kill a node VM for good, as a machine that died, it stays stopped until it is installed again')]
+lose node: _out
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ logger }}
+    out={{ quote(test_out) }}
+    {{ vms }}
+    node={{ quote(node) }}
+
+    if [ "$(vm_status "$node")" = RUNNING ]; then incus stop "local:$node" --force; fi
+    # wait and restore treat a node without its marker as one that isn't part of the cluster
+    rm -f "$out/installed/$node"
+    success "lost $node"
 
 [doc('wait until every installed VM runs and its IncusOS is ready, then the cluster, LINSTOR and OVN')]
 wait: _out (onpath 'jq')
@@ -291,7 +336,7 @@ wait: _out (onpath 'jq')
 
     # one line for each thing the cluster still lacks, none once it's up
     pending() {
-      local online status servers central db centrals
+      local online status servers central db centrals members member pools pool
       if ! online=$(in_test_env just os::_cluster-online 2>/dev/null); then
         printf '%s\n' "${online:-the cluster is offline}"
         return 0
@@ -300,6 +345,15 @@ wait: _out (onpath 'jq')
         ! in_test_env incus exec linstor-controller -n -- timeout 10 linstor controller version >/dev/null 2>&1; then
         echo "the LINSTOR controller doesn't answer"
       fi
+      # a member retries a pool it couldn't start every 15 seconds, the linstor pool waits for the controller
+      mapfile -t members < <(in_test_env incus cluster list -f csv -c n)
+      mapfile -t pools < <(in_test_env incus storage list -f csv -c n)
+      for member in "${members[@]}"; do
+        for pool in "${pools[@]}"; do
+          status=$(in_test_env incus query "/1.0/storage-pools/$pool?target=$member" 2>/dev/null | jq -r .status)
+          if [ "$status" != Created ]; then echo "$member: the $pool pool is ${status:-unknown}"; fi
+        done
+      done
       mapfile -t centrals < <(in_test_env incus list -f csv -c n ovn-central-)
       for central in "${centrals[@]}"; do
         for db in ovnnb_db:OVN_Northbound ovnsb_db:OVN_Southbound; do
@@ -325,7 +379,7 @@ wait: _out (onpath 'jq')
       if [ "$SECONDS" -ge "$deadline" ]; then error "the test cluster isn't up after 15 minutes"; fi
       sleep 10
     done
-    success "the cluster is online, its LINSTOR controller and OVN databases answer"
+    success "the cluster is online with every storage pool, its LINSTOR controller and OVN databases answer"
 
 [arg('name', help='Snapshot name, an existing one is replaced')]
 [doc('stop every VM, snapshot them with the test state, overlay and client config, start them again')]
@@ -355,7 +409,7 @@ snapshot name: _out
     done
 
     # otherwise the state would describe the cluster a rehearsal left behind
-    for dir in state overlay incus installed; do
+    for dir in state overlay edits incus installed; do
       mkdir -p "$out/$dir" "$out/snapshots/$name/$dir"
       rsync -a --delete "$out/$dir/" "$out/snapshots/$name/$dir/"
     done
@@ -395,8 +449,8 @@ restore name: _out && wait
       incus storage volume snapshot restore local:selfhosted-test "$volume" "$name"
     done
 
-    for dir in state overlay incus installed; do
-      mkdir -p "$out/$dir"
+    for dir in state overlay edits incus installed; do
+      mkdir -p "$out/$dir" "$out/snapshots/$name/$dir"
       rsync -a --delete "$out/snapshots/$name/$dir/" "$out/$dir/"
     done
     # an edit that replaced an overlay link belongs to the moment restored away, the next refresh links it again
@@ -447,31 +501,49 @@ clean: down
     rm -rf "$out"
     success "deleted $out, the cached IncusOS image included"
 
-# the newest stable IncusOS image stays in TEST_OUT/cache, so only a new release gets downloaded
+# prints the IncusOS image every install of the environment builds from, the newest stable release when the environment
+# is new, its own release after that, as bootstrap join refuses a node whose Incus or LINSTOR differs from the cluster's
 _image: _out (onpath 'curl') (onpath 'jq') (onpath 'sha256sum') (onpath 'gzip')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
-    cache={{ quote(test_out / 'cache') }}
+    out={{ quote(test_out) }}
+    cache=$out/cache
     server=https://images.linuxcontainers.org/os
 
     mkdir -p "$cache"
+    version=
+    if [ -e "$out/incusos" ]; then version=$(<"$out/incusos"); fi
+    if [ -n "$version" ] && [ -e "$cache/IncusOS_$version.img" ]; then
+      echo "$cache/IncusOS_$version.img"
+      exit 0
+    fi
     if ! index=$(curl -fsSL --retry 3 "$server/index.json"); then
-      if [ -n "$(find "$cache" -name 'IncusOS_*.img' -print -quit)" ]; then
+      cached=$(find "$cache" -name 'IncusOS_*.img' -print -quit)
+      if [ -z "$version" ] && [ -n "$cached" ]; then
         warning "couldn't reach $server, installing from the cached image"
+        version=${cached##*/IncusOS_}
+        echo "${version%.img}" >"$out/incusos"
+        echo "$cached"
         exit 0
       fi
-      error "couldn't reach $server and there's no cached image"
+      error "couldn't reach $server for IncusOS ${version:-the newest stable release}"
     fi
 
     # the index lists the newest release first, flasher-tool takes the first stable one too
-    release=$(jq -c --arg arch "$(uname -m)" 'first(.updates[] | select(.channels | index("stable"))
+    release=$(jq -c --arg arch "$(uname -m)" --arg version "$version" 'first(.updates[]
+      | select(if $version == "" then .channels | index("stable") else .version == $version end)
       | {version} + (.files[] | select(.component == "os" and .type == "image-raw" and .architecture == $arch))
-    )' <<<"$index")
+    ) // empty' <<<"$index")
+    if [ -z "$release" ]; then
+      error "IncusOS $version isn't on $server anymore, start over with just test down and up"
+    fi
     version=$(jq -r .version <<<"$release")
     image=$cache/IncusOS_$version.img
     if [ -e "$image" ]; then
       info "IncusOS $version is cached"
+      echo "$version" >"$out/incusos"
+      echo "$image"
       exit 0
     fi
 
@@ -483,6 +555,9 @@ _image: _out (onpath 'curl') (onpath 'jq') (onpath 'sha256sum') (onpath 'gzip')
     fi
     gzip -dc "$cache/download.gz" >"$cache/download.img"
     rm "$cache/download.gz"
+    # only the environment's own release is kept
     find "$cache" -name 'IncusOS_*.img' -delete
     mv "$cache/download.img" "$image"
+    echo "$version" >"$out/incusos"
     success "cached IncusOS $version"
+    echo "$image"

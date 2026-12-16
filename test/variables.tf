@@ -32,8 +32,8 @@ variable "cpus" {
   default = 2
 }
 
-# IncusOS wants 4 GiB for itself.
+# A bootstrapped node used 1.2 to 1.8 GiB with 5 GiB, node-1 the most with the LINSTOR controller.
 variable "memory" {
   type    = string
-  default = "5GiB"
+  default = "3GiB"
 }

@@ -4,7 +4,8 @@ locals {
   gateway  = "10.20.0.1"
   prefix   = 24
 
-  # extra disks by device name, their by-id name is scsi-0QEMU_QEMU_HARDDISK_incus_<name>
+  # extra disks by device name, their by-id name is scsi-0QEMU_QEMU_HARDDISK_incus_<name>, a spare is
+  # left out of the cluster until a scenario adds it
   nodes = {
     node-1 = { address = "10.20.0.101", hwaddr = "02:7e:57:00:01:01", linstor = "20GiB" }
     node-2 = { address = "10.20.0.102", hwaddr = "02:7e:57:00:01:02", linstor = "20GiB" }
@@ -17,6 +18,7 @@ locals {
         ssd = { type = "zfs-raidz1", disks = { ssd1 = "8GiB", ssd2 = "8GiB" } }
       }
     }
+    node-5 = { address = "10.20.0.105", hwaddr = "02:7e:57:00:01:05", linstor = "20GiB", spare = true }
   }
 
   disks = merge([
@@ -137,4 +139,14 @@ resource "incus_instance" "node" {
   lifecycle {
     ignore_changes = [running, config["security.secureboot"]]
   }
+}
+
+# taken before the first start, so an install restores a blank disk, TPM and firmware variables instead of replacing
+# the VM, which would delete its other snapshots
+resource "incus_instance_snapshot" "empty" {
+  for_each = local.nodes
+
+  name     = "empty"
+  instance = incus_instance.node[each.key].name
+  project  = incus_project.test.name
 }

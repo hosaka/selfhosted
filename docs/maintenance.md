@@ -60,7 +60,7 @@ If the shutdown itself stops half-way after the apps are stopped, running `just 
 > [!WARNING]
 > This section has been written by an LLM.
 
-This has been rehearsed in the [test harness](testing.md), losing node-1 and rebuilding it, by hand and then with `just bootstrap join`, and losing node-4, but not on the cluster itself.
+This has been rehearsed in the [test harness](testing.md), losing node-1 and rebuilding it and losing node-4, and the `lose-node`, `rebuild-node` and `add-node` [scenarios](testing.md#scenarios) repeat it, but not on the cluster itself.
 
 A node that dies shows up as `OFFLINE` in `incus cluster list`. Everything on the other nodes keeps running, and the `cluster` remote keeps working because it lists every node. tofu can't plan until the node is back or has left the cluster.
 

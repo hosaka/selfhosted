@@ -6,6 +6,42 @@ locals {
   # the VM disks' by-id names
   disk_id = "scsi-0QEMU_QEMU_HARDDISK_incus_"
 
+  # each node's directory in incus/, a spare's is rendered aside for the scenario that adds it
+  node_files = {
+    for name, node in local.nodes : name => {
+      "incus/${name}/install.yml" = yamlencode({ target = { id = "${local.disk_id}root", bus = "scsi" } })
+      "incus/${name}/network.yml" = templatefile("${path.module}/templates/network.yml.tftpl", {
+        hostname = name
+        domain   = local.domain
+        timezone = local.timezone
+        hwaddr   = node.hwaddr
+        address  = "${node.address}/${local.prefix}"
+        gateway  = local.gateway
+      })
+      "incus/${name}/services.yml" = templatefile("${path.module}/templates/services.yml.tftpl", {
+        database = local.southbound
+        address  = node.address
+      })
+      "incus/${name}/node.yml" = join("\n", [
+        "# read by tofu and the bootstrap recipes, not an IncusOS seed",
+        yamlencode(merge(
+          can(node.linstor) ? { linstor_drive = "/dev/disk/by-id/${local.disk_id}linstor" } : {},
+          can(node.zpools) ? {
+            zpools = [
+              for pool, zpool in node.zpools :
+              { name = pool, type = zpool.type, devices = [for disk in keys(zpool.disks) : "/dev/disk/by-id/${local.disk_id}${disk}"] }
+            ]
+          } : {},
+          {
+            sources = {
+              for pool in ["nas", "ssd"] : pool => contains(keys(try(node.zpools, {})), pool) ? "${pool}/incus" : "local/${pool}"
+            }
+          },
+        )),
+      ])
+    }
+  }
+
   # paths in the repository, laid over the staged copy
   rendered = merge(
     {
@@ -36,40 +72,7 @@ locals {
       for path in ["auth/private.pem", "backups/backup.key", "forgejo/signing.key", "metrics/metrics.key", "ups/ups.key"] :
       path => "placeholder, nothing the test applies reads it\n"
     },
-    merge([
-      for name, node in local.nodes : {
-        "incus/${name}/install.yml" = yamlencode({ target = { id = "${local.disk_id}root", bus = "scsi" } })
-        "incus/${name}/network.yml" = templatefile("${path.module}/templates/network.yml.tftpl", {
-          hostname = name
-          domain   = local.domain
-          timezone = local.timezone
-          hwaddr   = node.hwaddr
-          address  = "${node.address}/${local.prefix}"
-          gateway  = local.gateway
-        })
-        "incus/${name}/services.yml" = templatefile("${path.module}/templates/services.yml.tftpl", {
-          database = local.southbound
-          address  = node.address
-        })
-        "incus/${name}/node.yml" = join("\n", [
-          "# read by tofu and the bootstrap recipes, not an IncusOS seed",
-          yamlencode(merge(
-            can(node.linstor) ? { linstor_drive = "/dev/disk/by-id/${local.disk_id}linstor" } : {},
-            can(node.zpools) ? {
-              zpools = [
-                for pool, zpool in node.zpools :
-                { name = pool, type = zpool.type, devices = [for disk in keys(zpool.disks) : "/dev/disk/by-id/${local.disk_id}${disk}"] }
-              ]
-            } : {},
-            {
-              sources = {
-                for pool in ["nas", "ssd"] : pool => contains(keys(try(node.zpools, {})), pool) ? "${pool}/incus" : "local/${pool}"
-              }
-            },
-          )),
-        ])
-      }
-    ]...),
+    merge([for name, files in local.node_files : files if !try(local.nodes[name].spare, false)]...),
   )
 }
 
@@ -77,6 +80,14 @@ resource "local_file" "rendered" {
   for_each = local.rendered
 
   filename        = "${var.out}/rendered/${each.key}"
+  content         = each.value
+  file_permission = "0644"
+}
+
+resource "local_file" "spare" {
+  for_each = merge([for name, files in local.node_files : files if try(local.nodes[name].spare, false)]...)
+
+  filename        = "${var.out}/spares/${each.key}"
   content         = each.value
   file_permission = "0644"
 }
