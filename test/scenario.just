@@ -58,7 +58,7 @@ lose-node node:
       config_edit main.tf "s/linstor_target = local.nodes.$node.name/linstor_target = local.nodes.${members[0]}.name/"
       in_test_env tofu apply -auto-approve -input=false -target=module.linstor.incus_instance.linstor_controller
       # relative, as typed from the repository's root
-      in_test_env just --yes backup restore-linstor --file ../scenario/linstor.json
+      in_test_env just backup restore-linstor --file ../scenario/linstor.json --yes
       step "remove $node again, now that the controller answers"
       in_test_env just bootstrap remove "$node" --yes
     fi
@@ -108,7 +108,8 @@ rebuild-node node:
     config_revert "incus/$node/node.yml"
 
     step "join stops at its first question when nobody answers"
-    check_fails "the join stops" "" in_test_env just bootstrap join "$node" </dev/null
+    check_fails "the join stops at the certificate question" "Certificate fingerprint" \
+      in_test_env just bootstrap join "$node" </dev/null
     check "nothing changed: $node isn't a member, has no satellite and no remote" not_joined "$node"
 
     step "join $node, with its certificate left trusted by a join that failed halfway"
@@ -134,6 +135,7 @@ rebuild-node node:
       harness apply
       check "the plan is clean" plan_is_clean
     fi
+    probe_stop
     success "rebuild-node $node passed"
 
 [doc('a fifth node, never part of the cluster, gets its directory, is installed and joins')]
@@ -166,6 +168,7 @@ add-node:
     check "the plan is clean" plan_is_clean
     probe_on "$node"
     check "a second join finds everything done" in_test_env just bootstrap join "$node" --yes
+    probe_stop
     success "add-node passed"
 
 [doc('every scenario in order, then back to bootstrapped')]

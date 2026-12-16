@@ -69,11 +69,11 @@ If it won't come back, remove it:
 just bootstrap remove node-n
 ```
 
-It asks first, then takes the node out of the cluster and the `cluster` remote's URLs, drops its entries from the tofu state, removes its OVN central from the OVN databases and its OVN chassis, and tells LINSTOR the node is lost. Running it again does whatever is left.
+It asks first, then takes the node out of the cluster and the `cluster` remote's URLs, drops its entries from the tofu state, removes its OVN central from the OVN databases and its OVN chassis, and tells LINSTOR the node is lost. Running it again does whatever is left. It refuses a node that still answers at its address, one that came back or was reinstalled, because its OVN chassis and LINSTOR satellite are in use again.
 
 Leaving the cluster deletes every instance Incus had on the node. Volumes on the `linstor` pool have replicas on the other nodes and stay, anything on the node's own pools (`local`, and `nas` and `ssd` on node-4) is gone and comes back from [backups](backups.md). The node's entries in the per-node resources leave the tofu state instead of being destroyed: refreshing some of them fails without the member, the ones with a destroy step would run it against the missing member, and destroying a `*_per_node` pool or network would delete the whole pool or network.
 
-Then point everything that names the node at another one: every `target` in [main.tf](../main.tf), and for node-4 the volumes in [storage_volumes.tf](../storage_volumes.tf). If it ran an OVN central, move it as in [OVN](#ovn). Apply, and the instances come back on their new nodes with their `linstor` volumes attached. The `linstor` volumes run on the replicas left until the node is rebuilt, see [Rebuilding a Node](#rebuilding-a-node).
+Then point everything that names the node at another one: every `target` in [main.tf](../main.tf), and for node-4 the volumes in [storage_volumes.tf](../storage_volumes.tf). `remove` lists those lines when it's done. If it ran an OVN central, move it as in [OVN](#ovn). Apply, and the instances come back on their new nodes with their `linstor` volumes attached. The `linstor` volumes run on the replicas left until the node is rebuilt, see [Rebuilding a Node](#rebuilding-a-node).
 
 ### OVN
 

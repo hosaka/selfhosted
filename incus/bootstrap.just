@@ -365,6 +365,7 @@ remove node yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'jq')
     jsonencode({
       cluster = var.cluster.name
       member  = local.nodes["{{ node }}"].name
+      address = local.nodes["{{ node }}"].address
       central = try(var.ovn.central["{{ node }}"], "")
     })
     EOF
@@ -373,19 +374,25 @@ remove node yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'jq')
       error "couldn't read {{ node }}, it needs a directory in incus/, decrypt and init first"
     fi
     cluster=$(jq -r .cluster <<<"$info") member=$(jq -r .member <<<"$info") central=$(jq -r .central <<<"$info")
+    address=$(jq -r .address <<<"$info")
     yes={{ yes }}
 
     status=$(incus cluster list "$cluster": -f csv -c n,s | awk -F, -v m="$member" '$1 == m { print $2 }')
     if [ -n "$status" ] && [ "$status" != OFFLINE ]; then
       error "$member is $status, only an OFFLINE node that won't come back gets removed"
-    elif [ -n "$status" ]; then
+    fi
+    # back up after it was removed, or reinstalled to join again, its OVN chassis and satellite are in use
+    if timeout 5 bash -c ">/dev/tcp/$address/8443" 2>/dev/null; then
+      error "$member answers at $address, only a node that won't come back gets removed"
+    fi
+    if [ -n "$status" ]; then
       if [ "$yes" != true ] &&
         ! yono "remove $member from $cluster? every instance and local volume Incus had on it is deleted"; then
         error "didn't remove $member"
       fi
       incus cluster remove --force --yes "$cluster:$member"
-      {{ just }} bootstrap remote
     fi
+    {{ just }} bootstrap remote
 
     # refreshing them fails without the member, and destroying a *_per_node entry would delete the whole pool or network
     state=$(tofu state list)
@@ -433,18 +440,25 @@ remove node yes='false': (onpath 'incus') (onpath 'tofu') (onpath 'jq')
       info "deleted $member's OVN chassis"
     done
 
-    left="point every target in main.tf and storage_volumes.tf away from $member"
-    if [ -n "$central" ]; then left+=", move its central in ovn.central to the member without one"; fi
+    left() {
+      info "left to you, then apply: point what names $member at other members"
+      grep -nE "local\.nodes\.{{ node }}([^0-9]|\$)|\"$member\"" main.tf storage_volumes.tf |
+        grep -vE '^[^:]+:[0-9]+: *#' >&2 || true
+      if [ -n "$central" ]; then info "and move its central in ovn.central to the member without one"; fi
+    }
     if ! nodes=$(incus exec "$cluster:linstor-controller" -- linstor -m --output-version v1 node list 2>/dev/null); then
       warning "the LINSTOR controller doesn't answer, run this again once it's back, to tell LINSTOR $member is lost"
-      info "left to you: $left, then apply"
+      left
       exit 0
     fi
-    if jq -e --arg m "$member" '.[0] | any(.name == $m)' <<<"$nodes" >/dev/null; then
+    satellite=$(jq -r --arg m "$member" '.[0][] | select(.name == $m) | .connection_status' <<<"$nodes")
+    if [ "$satellite" = ONLINE ]; then
+      error "LINSTOR's satellite on $member is ONLINE, it only loses a node it can't reach"
+    elif [ -n "$satellite" ]; then
       incus exec "$cluster:linstor-controller" -- linstor node lost "$member"
     fi
     success "$member is out of $cluster, its tofu state, OVN and LINSTOR"
-    info "left to you: $left, then apply"
+    left
 
 [doc("point the cluster remote at every member's URL")]
 remote: (onpath 'incus') (onpath 'tofu')

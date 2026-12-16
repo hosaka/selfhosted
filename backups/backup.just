@@ -16,13 +16,13 @@ restore volume snapshot: (onpath 'incus')
 
 [arg('snapshot', help='Snapshot ID from the Backrest UI, or latest')]
 [arg('file', long='file', help='A database export on this machine, to restore instead of a snapshot')]
-[confirm("Overwrite the LINSTOR controller's database? Incus can't manage LINSTOR volumes until it runs again.")]
+[arg('yes', long='yes', value='true', help='Overwrite it without asking')]
 [doc('overwrite the LINSTOR controller database with a snapshot from the nas repo, or an export')]
-restore-linstor snapshot='' file='': (onpath 'incus')
+restore-linstor snapshot='' file='' yes='false': (onpath 'incus')
     #!/usr/bin/env bash
     set -euo pipefail
     {{ logger }}
-    snapshot={{ quote(snapshot) }} file={{ quote(file) }}
+    snapshot={{ quote(snapshot) }} file={{ quote(file) }} yes={{ yes }}
     if [ -n "$snapshot" ] && [ -n "$file" ]; then error "restore a snapshot or --file, not both"; fi
     if [ -z "$snapshot" ] && [ -z "$file" ]; then error "restore a snapshot, latest, or --file with an export"; fi
     # recipes run in backups/, a relative path is meant from where just was run
@@ -31,6 +31,10 @@ restore-linstor snapshot='' file='': (onpath 'incus')
     ctl() { incus exec linstor-controller -- "$@"; }
     member=$(incus list -f csv -c n,L | awk -F, '$1 == "linstor-controller" { print $2 }')
     [ -n "$member" ] || error "there is no linstor-controller instance"
+    if [ "$yes" != true ] &&
+      ! yono "overwrite the LINSTOR controller's database? Incus can't manage LINSTOR volumes until it runs again"; then
+      error "didn't restore the LINSTOR controller"
+    fi
 
     # everything that can fail comes before the controller stops: the package, the version and the export
     # the satellites only talk to a controller of their exact version, the one their members have staged

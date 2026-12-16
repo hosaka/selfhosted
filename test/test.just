@@ -207,10 +207,14 @@ stage: _out (onpath 'git') (onpath 'rsync')
     while IFS= read -r -d '' script; do
       file=${script#./}
       file=${file%.sed}
-      if sed -f "$out/edits/$script" "$staging/$file" | cmp -s - "$staging/$file"; then
-        error "$out/edits/$file.sed changes nothing in the checkout's $file anymore"
-      fi
-      sed -i -f "$out/edits/$script" "$staging/$file"
+      # one line for each edit, as the scenario checked it when it made the edit
+      while IFS= read -r edit; do
+        if sed -e "$edit" "$staging/$file" | cmp -s - "$staging/$file"; then
+          error "'$edit' in $out/edits/$file.sed changes nothing in the checkout's $file anymore," \
+            "fix or delete that line, or run the scenario that made it again"
+        fi
+        sed -i -e "$edit" "$staging/$file"
+      done <"$out/edits/$file.sed"
     done < <(cd "$out/edits" && find . -name '*.sed' -print0)
     while IFS= read -r -d '' file; do
       file=${file#./}
@@ -391,6 +395,10 @@ snapshot name: _out
     {{ vms }}
     {{ overlay }}
     name={{ quote(name) }}
+
+    if [ "$name" = empty ]; then
+      error "'empty' is each VM's snapshot from before its first boot, install restores it"
+    fi
 
     keep_overlay_edits
     mapfile -t all < <(incus list local: -f csv -c n)

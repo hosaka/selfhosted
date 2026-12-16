@@ -95,6 +95,12 @@ just test stop
 just test start
 ```
 
+Each member hands its cluster database role to another on its way down, and with every member stopping at once some of those handovers fail. Once, after a `stop` that came right after a `start`, the next `start` waited with "the cluster doesn't answer" for good: node-1 had come up as a stand-by before the others agreed on a leader, and never looked for one again. Find the member that doesn't answer and restart its Incus:
+```bash
+incus exec --project selfhosted-test local:node-1 -- incus cluster list
+incus exec --project selfhosted-test local:node-1 -- systemctl restart incus
+```
+
 ## Scenarios
 
 The rehearsals of [maintenance.md](maintenance.md), scripted in [test/scenario.just](../test/scenario.just). Each starts from a snapshot, runs the runbook's steps unattended and checks the outcome, and stops at the first check that fails, leaving the test cluster as it was for a look. A probe container with a `linstor` volume stands in for an app: its marker file has to survive, and it has to reach the test LAN's gateway through OVN wherever it runs.
@@ -110,7 +116,7 @@ just test scenario lose-node node-1
 | `add-node` | node-5 gets its directory, is installed and joins, the probe moves onto it. |
 | `all` | `lose-node node-1`, `rebuild-node node-1`, `lose-node node-4` and `add-node`, then back to `bootstrapped`. About 25 minutes. |
 
-The config edits a runbook step asks for are made in the test environment's copy: overlay files like `environment.auto.tfvars` in `test/out/overlay/`, and tracked files like `main.tf` as sed scripts in `test/out/edits/`, which every refresh of the staged copy replays onto the checkout's version. A script that no longer changes anything stops the refresh. Snapshots keep both.
+The config edits a runbook step asks for are made in the test environment's copy: overlay files like `environment.auto.tfvars` in `test/out/overlay/`, and tracked files like `main.tf` as sed scripts in `test/out/edits/`, which every refresh of the staged copy replays onto the checkout's version. A line of a script that no longer changes anything stops the refresh. Snapshots keep both.
 
 ## Tearing Down
 
