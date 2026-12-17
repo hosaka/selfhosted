@@ -117,7 +117,7 @@ versions = {
     sabnzbd = "5.2.0"
   }
   searxng = {
-    searxng = "2026.11.23-a7163d091"
+    searxng = "2026.12.16-8394d4f5b"
     cache   = "8-alpine"
   }
   servarr = {
