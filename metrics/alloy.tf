@@ -67,7 +67,7 @@ resource "incus_instance" "alloy" {
 
   config = {
     # files are pushed after the instance starts
-    "oci.entrypoint" = "/bin/sh -c 'while [ ! -f /etc/alloy/cluster.alloy ]; do sleep 1; done; exec /bin/alloy run /etc/alloy/cluster.alloy --storage.path=/var/lib/alloy/data --server.http.listen-addr=0.0.0.0:${local.alloy_ports.api}'"
+    "oci.entrypoint" = "/bin/sh -c 'while [ ! -f /etc/alloy/cluster.alloy ]; do sleep 1; done; exec /bin/alloy run /etc/alloy/cluster.alloy --storage.path=/var/lib/alloy/data --server.http.listen-addr=0.0.0.0:${local.alloy_ports.api} --disable-reporting'"
   }
 }
 
@@ -76,7 +76,8 @@ resource "null_resource" "alloy_restart" {
   for_each = var.log_collectors
 
   triggers = {
-    config = sha1(local.alloy_configs[each.key])
+    config       = sha1(jsonencode(incus_instance.alloy[each.key].config))
+    alloy_config = sha1(local.alloy_configs[each.key])
   }
 
   provisioner "local-exec" {

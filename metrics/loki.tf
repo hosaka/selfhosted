@@ -10,6 +10,7 @@ locals {
     "-compactor.delete-request-store=filesystem",
     "-store.retention=720h",
     "-log.level=warn",
+    "-reporting.enabled=false",
     # ranking caddy's access log per host and path needs one series per path, more than the default 500 over a day
     "-querier.max-query-series=5000",
   ])
