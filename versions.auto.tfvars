@@ -164,7 +164,7 @@ versions = {
   }
   wakapi = {
     # renovate: datasource=github-releases depName=muety/wakapi
-    wakapi = "2.19.0"
+    wakapi = "2.19.1"
   }
   website = {
     # renovate: datasource=github-releases depName=getzola/zola
