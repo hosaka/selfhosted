@@ -114,7 +114,7 @@ versions = {
   }
   sabnzbd = {
     # renovate: datasource=github-releases depName=sabnzbd/sabnzbd
-    sabnzbd = "5.1.3"
+    sabnzbd = "5.2.0"
   }
   searxng = {
     searxng = "2026.11.23-a7163d091"
