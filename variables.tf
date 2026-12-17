@@ -8,7 +8,7 @@ variable "public_domain" {
 
 # Credentials for each module, see secrets.auto.tfvars (age encrypted as secrets.auto.tfvars.age).
 variable "secrets" {
-  type = map(any)
+  type = any
 }
 
 # LLDAP users by username, see users/variables.tf. Set in secrets.auto.tfvars next to `secrets`.
