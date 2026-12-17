@@ -1,0 +1,68 @@
+[misc]
+# SABnzbd can't write to this file or change its settings from the web UI
+config_lock = 1
+# skips the conversions of older files at startup
+config_conversion_version = 6
+
+api_key = "${api_key}"
+nzb_key = "${nzb_key}"
+url_base = /sabnzbd
+host_whitelist = ${join(", ", host_whitelist)}
+
+# changed at runtime otherwise, and SABnzbd keeps warning about changes it can't save
+auto_browser = 0
+fixed_ports = 1
+preserve_paused_state = 0
+
+download_dir = /data/incomplete/usenet
+complete_dir = /data/media/downloads/usenet/complete
+nzb_backup_dir = history
+download_free = 20G
+cache_limit = 1G
+
+direct_unpack = 1
+direct_unpack_tested = 1
+flat_unpack = 1
+new_nzb_on_failure = 1
+auto_sort = avg_age asc
+
+# 4 tags duplicates instead of rejecting them
+no_dupes = 4
+no_smart_dupes = 4
+backup_for_duplicates = 1
+warn_dupl_jobs = 1
+
+refresh_rate = 1
+check_new_rel = 0
+notified_new_skin = 2
+
+[servers]
+%{ for name, server in servers ~}
+[[${name}]]
+name = ${name}
+displayname = ${server.host}
+host = ${server.host}
+port = ${server.port}
+username = "${server.username}"
+password = "${server.password}"
+connections = ${server.connections}
+priority = ${server.priority}
+optional = ${server.optional ? 1 : 0}
+retention = ${server.retention}
+pipelining_requests = 1
+ssl = 1
+%{ endfor ~}
+
+[categories]
+[[*]]
+name = *
+pp = 3
+script = None
+priority = 0
+%{ for category in categories ~}
+[[${category}]]
+name = ${category}
+script = Default
+dir = ${category}
+priority = -100
+%{ endfor ~}

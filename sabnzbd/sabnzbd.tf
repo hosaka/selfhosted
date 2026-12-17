@@ -2,6 +2,14 @@ locals {
   sabnzbd_ports = {
     webui = 8080
   }
+
+  sabnzbd_config = sensitive(templatefile("${path.module}/sabnzbd.ini.tftpl", {
+    api_key        = var.secrets.api_key
+    nzb_key        = var.secrets.nzb_key
+    host_whitelist = ["nzb.${var.public_domain}", "sabnzbd"]
+    servers        = var.secrets.servers
+    categories     = ["movies", "series", "music", "software", "books"]
+  }))
 }
 
 resource "incus_storage_volume" "sabnzbd_data" {
@@ -58,12 +66,31 @@ resource "incus_instance" "sabnzbd" {
     properties = var.addresses.sabnzbd.nic
   }
 
+  file {
+    content     = local.sabnzbd_config
+    target_path = "/config/sabnzbd.ini"
+    mode        = "0600"
+    uid         = 1000
+    gid         = 1000
+  }
+
   wait_for {
     type = "ipv4"
   }
 
   config = {
     "environment.TZ" = var.timezone
+  }
+}
+
+resource "null_resource" "sabnzbd_restart" {
+  triggers = {
+    config   = sha1(jsonencode(incus_instance.sabnzbd.config))
+    settings = nonsensitive(sha1(local.sabnzbd_config))
+  }
+
+  provisioner "local-exec" {
+    command = "incus restart ${incus_instance.sabnzbd.name}"
   }
 }
 

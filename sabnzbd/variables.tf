@@ -1,3 +1,20 @@
+variable "secrets" {
+  type = object({
+    api_key = string
+    nzb_key = string
+    servers = map(object({
+      host        = string
+      port        = optional(number, 563)
+      username    = string
+      password    = string
+      connections = number
+      priority    = number
+      optional    = optional(bool, false)
+      retention   = optional(number, 0)
+    }))
+  })
+}
+
 variable "target" {
   type = string
 }

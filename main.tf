@@ -536,6 +536,7 @@ module "sabnzbd" {
   source            = "./sabnzbd"
   versions          = var.versions.sabnzbd
   addresses         = local.ovn_addresses.sabnzbd
+  secrets           = var.secrets.sabnzbd
   target            = local.nodes.node-4.name
   snapshots         = local.daily_snapshot
   media_pool        = incus_storage_volume.media.pool
