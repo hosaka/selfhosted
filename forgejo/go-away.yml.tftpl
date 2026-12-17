@@ -9,6 +9,14 @@ networks:
   zenlayer-inc:
     - asn: 21859
 
+  # The lists in the bundled snippets moved and load empty, a network defined here replaces them
+  googlebot:
+    - url: https://developers.google.com/static/crawling/ipranges/common-crawlers.json
+      jq-path: '(.prefixes[] | select(has("ipv4Prefix")) | .ipv4Prefix), (.prefixes[] | select(has("ipv6Prefix")) | .ipv6Prefix)'
+  duckduckbot:
+    - url: https://duckduckgo.com/duckduckbot.json
+      jq-path: '(.prefixes[] | select(has("ipv4Prefix")) | .ipv4Prefix), (.prefixes[] | select(has("ipv6Prefix")) | .ipv6Prefix)'
+
 
 challenges:
   # Challenges will get included from snippets
@@ -98,13 +106,11 @@ rules:
     action: pass
 
   # Matches private networks and localhost.
-  # Uncomment this if you want to let your own tools this way
-  #  - name: allow-private-networks
-  #    conditions:
-  #      # Allows localhost and private networks CIDR
-  #      - *is-network-localhost
-  #      - *is-network-private
-  #    action: pass
+  - name: allow-private-networks
+    conditions:
+      - *is-network-localhost
+      - *is-network-private
+    action: pass
 
   - name: undesired-networks
     conditions:
