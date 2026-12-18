@@ -296,6 +296,16 @@ output "ingress" {
 				reverse_proxy ${var.addresses.forgejo.ipv4}:${local.forgejo_ports.webui}
 				rewrite * /api/packages/hosaka/generic/vast-packages/{path}
 			}
+			handle /virga* {
+				@goget query go-get=1
+				handle @goget {
+					header Content-Type "text/html; charset=utf-8"
+					respond `<html><head><meta name="go-import" content="${var.public_domain}/virga git https://code.${var.public_domain}/hosaka/virga.git"></head></html>` 200
+				}
+				handle {
+					redir https://code.${var.public_domain}/hosaka/virga 302
+				}
+			}
     EOT
     caddy      = <<-EOT
 			code.${var.public_domain} {
