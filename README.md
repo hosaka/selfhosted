@@ -33,13 +33,14 @@ My selfhosted config.
 
 **Power**
 - ShrikeLab PDU V1 5x65W USB-C outputs, based on Meanwell HRP-300-24 PSU
-- Silverstone SX650-G 650W SFX
+- [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX
 - APC BK750M-JP 750VA/450W UPS
 
 **Spares**
 - Dual Edge TPU M.2
 - Dual Edge TPU PCIe Adapter
 - Intel I350-T4 4x1Gb NIC
+- Silverstone SX650-G 650W SFX
 
 There are also various 3D printed enclosures, bits and bobs. I have a small [parametric rack](hardware/README.md) tool that I use for making printable parts although it's a bit rough around the edges.
 
@@ -221,7 +222,6 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 ### Hardware
 
 - [x] [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) to replace the QHora router
-- [x] [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX with a rack enclosure for it
 - [x] Some kind of PDU compatible with a 10 inch rack
 
 ## AI Use
