@@ -12,6 +12,8 @@ My selfhosted config.
 - [ARCTIC Fan Controller](https://arctic.de/en/Fan-Controller/ACFAN00351A) with 2x Noctua NF-A8 individual PWM regulation
 
 **Network**
+-
+- WIP [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) with OpenWrt
 - KeepLiNK KP-9000-9XH-X 8x2.5Gb and 1x10Gb Unmanaged Switch
 - QNAP QHora-301W WiFi 6 2x10Gb and 4x1Gb Router with OpenWrt
 
@@ -41,6 +43,14 @@ My selfhosted config.
 - Dual Edge TPU PCIe Adapter
 - Intel I350-T4 4x1Gb NIC
 - Silverstone SX650-G 650W SFX
+- Intel 760p NVME 128GB (SSDPEKKW128G8)
+- Kioxia XG6 NVME 256GB (KXG6AZNV256G)
+- Crucial T705 Gen5 NVME 1TB (CT1000T705SSD5)
+- WD Blue SN550 NVME 2TB (WDS200T2B0C)
+- Segate BarraCuda HDD 8TB (ST8000DM004)
+- SK Hynix DDR4 PC4-2666V 8GB (M471A1K43CB1-CTD)
+- HyperX Fury DDR4-3200 2x16GB (HX432C16FB4K2/32)
+- TeamGroup DDR4-32000 2x32GB (TPRD432G3200HC22BK)
 
 There are also various 3D printed enclosures, bits and bobs. I have a small [parametric rack](hardware/README.md) tool that I use for making printable parts although it's a bit rough around the edges.
 
@@ -221,7 +231,6 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 
 ### Hardware
 
-- [x] [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) to replace the QHora router
 - [x] Some kind of PDU compatible with a 10 inch rack
 
 ## AI Use
