@@ -416,6 +416,7 @@ module "metrics" {
   immich_addresses          = module.immich.metrics_addresses
   restic_exporter_addresses = module.backups.restic_exporter_addresses
   peanut_address            = module.ups.peanut_address
+  fan2go_address            = module.fancontrol.metrics_address
   gotify_address            = module.notify.gotify_address
   local_names               = module.ingress.local_names
   probes = {

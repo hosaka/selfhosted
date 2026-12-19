@@ -92,6 +92,11 @@ variable "peanut_address" {
   type = string
 }
 
+# fan2go's Prometheus metrics, as <address>:<port>.
+variable "fan2go_address" {
+  type = string
+}
+
 # restic-exporter's metrics, as <address>:<port> by restic repository.
 variable "restic_exporter_addresses" {
   type    = map(string)

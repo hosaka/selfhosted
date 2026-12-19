@@ -144,6 +144,11 @@ scrape_configs:
     static_configs:
       - targets: ["${peanut_target}"]
 
+  # fan2go controlled fans, with the PWM its curves ask for as fan2go_curve_value
+  - job_name: "fan2go"
+    static_configs:
+      - targets: ["${fan2go_target}"]
+
   # service health checks, probed through the blackbox exporter
   - job_name: "blackbox"
     scrape_interval: 60s

@@ -180,6 +180,15 @@ locals {
         summary   = "{{ $labels.node }}'s CPU is at {{ printf \"%.0f\" $values.A.Value }}°C"
         panel     = ["incus-overview", 1] # Cluster members
       }
+      fan-stalled = {
+        title     = "Fan stalled"
+        query     = "node_hwmon_fan_rpm{job=\"cluster\", node=\"node-4\"} * on (node, chip) group_left max by (node, chip) (node_hwmon_chip_names{job=\"cluster\", chip_name=\"arctic_fan\"}) and on (node, chip, sensor) label_replace(node_hwmon_pwm{job=\"cluster\", node=\"node-4\"} > 0, \"sensor\", \"fan$1\", \"sensor\", \"pwm([0-9]+)\")"
+        evaluator = { type = "lt", params = [1] }
+        pending   = "5m"
+        severity  = "warning"
+        summary   = "{{ $labels.sensor }} on {{ $labels.node }}'s ARCTIC controller stands still although it is driven"
+        panel     = ["temperature-monitor", 1] # Fan speed
+      }
       root-disk-full = {
         title     = "Root disk full"
         query     = "100 * (1 - sum by (node) (node_filesystem_avail_bytes{job=\"cluster\", mountpoint=\"/\"}) / sum by (node) (node_filesystem_size_bytes{job=\"cluster\", mountpoint=\"/\"}))"
