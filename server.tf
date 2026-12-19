@@ -77,6 +77,36 @@ resource "null_resource" "os_linstor_pin" {
   }
 }
 
+# IncusOS opens its fallback listener when Incus fails to start or the member boots the prior OS
+# version. Without a fixed port it picks a random one that only the member's own screen shows.
+resource "null_resource" "os_fallback_listener" {
+  for_each = local.members
+
+  triggers = {
+    target = each.key
+    config = jsonencode({
+      config = {
+        listen_address              = ":8445"
+        trusted_client_certificates = [file("${path.root}/incus/client.crt")]
+      }
+    })
+    reset = jsonencode({
+      config = {
+        trusted_client_certificates = [file("${path.root}/incus/client.crt")]
+      }
+    })
+  }
+
+  provisioner "local-exec" {
+    command = "incus query -X PUT --data '${self.triggers.config}' '/os/1.0/system/fallback-listener?target=${self.triggers.target}'"
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "incus query -X PUT --data '${self.triggers.reset}' '/os/1.0/system/fallback-listener?target=${self.triggers.target}'"
+  }
+}
+
 resource "null_resource" "post_server" {
   depends_on = [
     incus_server.this_per_node,
