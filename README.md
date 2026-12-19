@@ -9,6 +9,7 @@ My selfhosted config.
 **The Rack**
 - 12U 10" DeskPi RackMate T2 Black Version
 - GeeekPi 1U Quad Fan Cooling Panel with 4x Noctua NF-A8 PWM
+- [ARCTIC Fan Controller](https://arctic.de/en/Fan-Controller/ACFAN00351A) with 2x Noctua NF-A8 individual PWM regulation
 
 **Network**
 - KeepLiNK KP-9000-9XH-X 8x2.5Gb and 1x10Gb Unmanaged Switch

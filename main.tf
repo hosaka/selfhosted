@@ -291,6 +291,20 @@ module "atuin" {
   depends_on    = [null_resource.post_server, module.linstor]
 }
 
+module "fancontrol" {
+  source    = "./fancontrol"
+  versions  = var.versions.fancontrol
+  addresses = local.ovn_addresses.fancontrol
+  target    = local.nodes.node-4.name
+  controller = {
+    # ARCTIC Fan Controller on USB port 1-5
+    #`readlink -f /sys/class/hwmon/hwmon*` in any node-4 container shows the path
+    sysfs    = "/sys/devices/pci0000:00/0000:00:02.1/0000:05:00.0/usb1/1-5"
+    channels = [9, 10]
+  }
+  depends_on = [null_resource.post_server]
+}
+
 module "forgejo" {
   source          = "./forgejo"
   versions        = var.versions.forgejo

@@ -21,6 +21,10 @@ versions = {
     db    = "18-alpine"
     cache = "8-alpine"
   }
+  fancontrol = {
+    # renovate: datasource=docker depName=ghcr.io/hosaka/fan2go-novidia versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-(?<build>\d+)$
+    fan2go = "0.16.0-1"
+  }
   forgejo = {
     go_away = "latest@sha256:68e27b10e95b0de30fc653150d141407101079511cea67a73e95be80dd19f913"
     # renovate: datasource=forgejo-releases depName=forgejo/forgejo registryUrl=https://codeberg.org

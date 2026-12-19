@@ -15,6 +15,9 @@ addresses = {
     restic_exporter_nas = { hwaddr = "10:66:6a:e8:a1:2f", ipv4 = "10.42.0.52" }
     restic_exporter_s3  = { hwaddr = "10:66:6a:97:c6:a8", ipv4 = "10.42.0.53" }
   }
+  fancontrol = {
+    fan2go = { hwaddr = "10:66:6a:30:43:93", ipv4 = "10.42.0.80" }
+  }
   forgejo = {
     forgejo          = { hwaddr = "10:66:6a:3b:e5:1e", ipv4 = "10.42.0.25" }
     forgejo_goaway   = { hwaddr = "10:66:6a:1b:e3:3d", ipv4 = "10.42.0.26" }
