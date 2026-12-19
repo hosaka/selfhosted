@@ -49,7 +49,7 @@ My selfhosted config.
 - WD Blue SN550 NVME 2TB (WDS200T2B0C)
 - Segate BarraCuda HDD 8TB (ST8000DM004)
 - SK Hynix DDR4 PC4-2666V 8GB (M471A1K43CB1-CTD)
-- HyperX Fury DDR4-3200 2x16GB (HX432C16FB4K2/32)
+- HyperX Fury DDR4-3200 2x8GB (HX432C16FB4K2/16)
 - TeamGroup DDR4-32000 2x32GB (TPRD432G3200HC22BK)
 
 There are also various 3D printed enclosures, bits and bobs. I have a small [parametric rack](hardware/README.md) tool that I use for making printable parts although it's a bit rough around the edges.
