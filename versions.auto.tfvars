@@ -86,7 +86,7 @@ versions = {
     # renovate: datasource=github-releases depName=netbirdio/netbird
     server = "0.85.2"
     # renovate: datasource=github-releases depName=netbirdio/dashboard
-    dashboard = "2.102.1"
+    dashboard = "2.103.1"
   }
   notify = {
     # renovate: datasource=github-releases depName=gotify/server
