@@ -28,7 +28,7 @@ versions = {
   forgejo = {
     go_away = "latest@sha256:68e27b10e95b0de30fc653150d141407101079511cea67a73e95be80dd19f913"
     # renovate: datasource=forgejo-releases depName=forgejo/forgejo registryUrl=https://codeberg.org
-    forgejo = "17.0.3"
+    forgejo = "17.0.4"
     db      = "18-alpine"
   }
   frigate = {
