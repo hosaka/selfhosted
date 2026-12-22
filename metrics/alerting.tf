@@ -212,6 +212,17 @@ locals {
         summary    = "{{ $labels.app }} on {{ $labels.location }} logged {{ printf \"%.0f\" $values.A.Value }} errors in the last 10 minutes"
         panel      = ["incus-logs", 6] # Errors
       }
+      recyclarr-errors = {
+        title      = "Recyclarr errors"
+        datasource = "loki"
+        query      = "sum by (name) (count_over_time({type=\"console\", name=\"recyclarr\"} != \"[WARN  tini\" | detected_level=~\"fatal|critical|error|warn\" [10m]))"
+        evaluator  = { type = "gt", params = [0] }
+        pending    = "0s"
+        no_data    = "OK"
+        severity   = "warning"
+        summary    = "Recyclarr logged {{ printf \"%.0f\" $values.A.Value }} warnings or errors in the last 10 minutes, a sync may have failed or left out an instance"
+        panel      = ["instance-logs", 5] # Logs
+      }
     }
 
     power = {

@@ -66,11 +66,12 @@
 {{- /*
   where tapping the notification goes: the first firing alert's panel or dashboard, or else its rule.
   Provisioned rules only get a panel URL from the __dashboardUid__ and __panelId__ annotations.
+  The name label picks the instance on Instance Logs, dashboards without that variable ignore it.
 */}}
 {{ define "gotify.url" -}}
 {{- $alert := index .Alerts 0 -}}
 {{- with .Alerts.Firing }}{{ $alert = index . 0 }}{{ end -}}
-{{- if $alert.PanelURL }}{{ $alert.PanelURL }}
+{{- if $alert.PanelURL }}{{ $alert.PanelURL }}{{ with $alert.Labels.name }}&var-instance={{ . }}{{ end }}
 {{- else if $alert.DashboardURL }}{{ $alert.DashboardURL }}
 {{- else if $alert.GeneratorURL }}{{ $alert.GeneratorURL }}
 {{- else }}{{ .ExternalURL }}
