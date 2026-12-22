@@ -8,6 +8,12 @@ radarr:
       preferred_ratio: 1.0
     delete_old_custom_formats: true
 
+    media_naming:
+      folder: default
+      movie:
+        rename: true
+        standard: jellyfin-anime-tmdb
+
     custom_formats:
       - trash_ids:
           - ed27ebfef2f323e964fb1f61391bcb35 # HD Bluray Tier 01 (1800)
@@ -105,6 +111,15 @@ sonarr:
     quality_definition:
       type: anime
     delete_old_custom_formats: true
+
+    media_naming:
+      series: default
+      season: default
+      episodes:
+        rename: true
+        standard: default
+        daily: default
+        anime: default
 
     custom_formats:
       - trash_ids:
