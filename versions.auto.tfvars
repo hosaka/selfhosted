@@ -44,10 +44,10 @@ versions = {
   }
   immich = {
     # renovate: datasource=github-releases depName=immich-app/immich
-    immich = "3.4.2"
+    immich = "4.0.1"
     # renovate: datasource=docker depName=ghcr.io/immich-app/immich-machine-learning versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-openvino$
-    ml    = "3.4.1-openvino"
-    db    = "14-vectorchord0.4.3-pgvectors0.2.0"
+    ml    = "4.0.1-openvino"
+    db    = "19-vectorchord1.5.0"
     cache = "8-alpine"
   }
   ingress = {

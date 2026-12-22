@@ -7,53 +7,6 @@ locals {
     db               = 5432
     valkey           = 6379
   }
-
-  # see: https://github.com/immich-app/immich/blob/main/docs/docs/install/config-file.md
-  immich_config = sensitive(jsonencode({
-    server = {
-      externalDomain = "https://immich.${var.public_domain}"
-    }
-    oauth = {
-      enabled                 = true
-      autoRegister            = true
-      issuerUrl               = "https://auth.${var.public_domain}/.well-known/openid-configuration"
-      clientId                = var.secrets.oidc_client_id
-      clientSecret            = var.secrets.oidc_client_secret
-      scope                   = "openid email profile immich"
-      buttonText              = "Login with Authelia"
-      profileSigningAlgorithm = "RS256"
-    }
-    passwordLogin = {
-      enabled = false
-    }
-    ffmpeg = {
-      accel = "qsv"
-    }
-    storageTemplate = {
-      enabled = true
-    }
-    backup = {
-      database = {
-        enabled = false
-      }
-    }
-    newVersionCheck = {
-      enabled = false
-    }
-    notifications = {
-      smtp = {
-        enabled = true
-        from    = coalesce(var.smtp_sender, "Immich <immich@${var.public_domain}>")
-        transport = {
-          host     = var.secrets.smtp_host
-          port     = var.smtp_port
-          secure   = var.smtp_secure
-          username = var.secrets.smtp_username
-          password = var.secrets.smtp_password
-        }
-      }
-    }
-  }))
 }
 
 resource "incus_storage_volume" "immich_thumbs" {
@@ -76,6 +29,12 @@ resource "incus_storage_volume" "immich_encoded_video" {
     # since this is mounted inside /data volume, it also has to be `shifted`
     "security.shifted" = "true"
   }
+}
+
+resource "incus_storage_volume" "immich_server_cache" {
+  name   = "immich-server-cache"
+  pool   = var.cache_pool
+  target = var.target
 }
 
 resource "incus_instance" "immich" {
@@ -116,6 +75,16 @@ resource "incus_instance" "immich" {
     }
   }
 
+  device {
+    name = "cache"
+    type = "disk"
+    properties = {
+      path   = "/cache"
+      pool   = incus_storage_volume.immich_server_cache.pool
+      source = incus_storage_volume.immich_server_cache.name
+    }
+  }
+
   # hardware transcoding
   device {
     name = "gpu"
@@ -133,26 +102,13 @@ resource "incus_instance" "immich" {
     properties = var.addresses.immich.nic
   }
 
-  file {
-    content            = local.immich_config
-    target_path        = "/config/immich.json"
-    mode               = "0600"
-    create_directories = true
-  }
-
   wait_for {
     type = "ipv4"
   }
 
   config = {
-    "oci.entrypoint" = "tini -- /bin/bash -c 'while [ ! -f /config/immich.json ]; do sleep 1; done; exec start.sh'"
-
-    "environment.IMMICH_CONFIG_FILE" = "/config/immich.json"
-    "environment.IMMICH_ENV"         = "production"
-    "environment.IMMICH_LOG_LEVEL"   = var.log_level
-    "environment.IMMICH_LOG_FORMAT"  = "json"
-    # can be removed when https://github.com/immich-app/immich/pull/33480 is released
-    "environment.IMMICH_HOST"                       = "0.0.0.0"
+    "environment.IMMICH_ENV"                        = "production"
+    "environment.IMMICH_LOG_FORMAT"                 = "json"
     "environment.IMMICH_TELEMETRY_INCLUDE"          = "all"
     "environment.IMMICH_API_METRICS_PORT"           = local.immich_ports.api_metrics
     "environment.IMMICH_MICROSERVICES_METRICS_PORT" = local.immich_ports.jobs_metrics
@@ -161,8 +117,38 @@ resource "incus_instance" "immich" {
     "environment.DB_PASSWORD"                       = sensitive(var.secrets.db_password)
     "environment.DB_DATABASE_NAME"                  = var.db_name
     "environment.REDIS_HOSTNAME"                    = var.addresses.immich_valkey.ipv4
-    "environment.IMMICH_MACHINE_LEARNING_URL"       = "http://${var.addresses.immich_machine_learning.ipv4}:${local.immich_ports.machine_learning}"
     "environment.TZ"                                = var.timezone
+
+    # see: https://docs.immich.app/install/environment-variables#system-config
+    "environment.IMMICH_CONFIG_SERVER_EXTERNAL_DOMAIN"           = "https://immich.${var.public_domain}"
+    "environment.IMMICH_CONFIG_LOGGING_LEVEL"                    = var.log_level
+    "environment.IMMICH_CONFIG_MACHINE_LEARNING_URLS"            = "http://${var.addresses.immich_machine_learning.ipv4}:${local.immich_ports.machine_learning}"
+    "environment.IMMICH_CONFIG_MACHINE_LEARNING_CLIP_MODEL_NAME" = "ViT-B-16-SigLIP2__webli"
+    "environment.IMMICH_CONFIG_STORAGE_TEMPLATE_ENABLED"         = true
+    "environment.IMMICH_CONFIG_BACKUP_DATABASE_ENABLED"          = false
+    "environment.IMMICH_CONFIG_NEW_VERSION_CHECK_ENABLED"        = false
+    "environment.IMMICH_CONFIG_FFMPEG_ACCEL"                     = "qsv"
+    # hardware decoding rotates portrait videos, can be removed when https://github.com/immich-app/immich/issues/33996 is fixed in the shipped ffmpeg
+    "environment.IMMICH_CONFIG_FFMPEG_ACCEL_DECODE" = false
+
+    "environment.IMMICH_CONFIG_PASSWORD_LOGIN_ENABLED"          = false
+    "environment.IMMICH_CONFIG_PASSKEY_ENABLED"                 = false
+    "environment.IMMICH_CONFIG_OAUTH_ENABLED"                   = true
+    "environment.IMMICH_CONFIG_OAUTH_AUTO_REGISTER"             = true
+    "environment.IMMICH_CONFIG_OAUTH_ISSUER_URL"                = "https://auth.${var.public_domain}/.well-known/openid-configuration"
+    "environment.IMMICH_CONFIG_OAUTH_CLIENT_ID"                 = var.secrets.oidc_client_id
+    "environment.IMMICH_CONFIG_OAUTH_CLIENT_SECRET"             = sensitive(var.secrets.oidc_client_secret)
+    "environment.IMMICH_CONFIG_OAUTH_SCOPE"                     = "openid email profile immich"
+    "environment.IMMICH_CONFIG_OAUTH_BUTTON_TEXT"               = "Login with Authelia"
+    "environment.IMMICH_CONFIG_OAUTH_PROFILE_SIGNING_ALGORITHM" = "RS256"
+
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_ENABLED"            = true
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_FROM"               = coalesce(var.smtp_sender, "Immich <immich@${var.public_domain}>")
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_HOST"     = sensitive(var.secrets.smtp_host)
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PORT"     = var.smtp_port
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_SECURE"   = var.smtp_secure
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_USERNAME" = sensitive(var.secrets.smtp_username)
+    "environment.IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PASSWORD" = sensitive(var.secrets.smtp_password)
   }
 
   depends_on = [incus_instance.immich_database, incus_instance.immich_valkey, incus_instance.immich_machine_learning]
@@ -304,8 +290,7 @@ resource "incus_instance" "immich_valkey" {
 
 resource "null_resource" "immich_restart" {
   triggers = {
-    config        = nonsensitive(sha1(jsonencode(incus_instance.immich.config)))
-    immich_config = nonsensitive(sha1(local.immich_config))
+    config = nonsensitive(sha1(jsonencode(incus_instance.immich.config)))
   }
 
   provisioner "local-exec" {
