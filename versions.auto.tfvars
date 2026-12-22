@@ -152,7 +152,7 @@ versions = {
   }
   syncstorage = {
     # renovate: datasource=github-releases depName=mozilla-services/syncstorage-rs
-    syncstorage = "0.25.2"
+    syncstorage = "0.26.0"
     db          = "18-alpine"
   }
   ups = {
