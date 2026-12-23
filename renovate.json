@@ -48,11 +48,10 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Versions in versions.auto.tfvars and the versions.tf of the cluster and the test VMs with a `renovate:` annotation",
+      "description": "Versions in versions.auto.tfvars and versions.tf with a `renovate:` annotation",
       "managerFilePatterns": [
         "/^versions\\.auto\\.tfvars$/",
-        "/^versions\\.tf$/",
-        "/^test/versions\\.tf$/"
+        "/^versions\\.tf$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?(?: versioning=(?<versioning>\\S+))?\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\""

@@ -31,6 +31,3 @@ wg0.conf
 
 # mise
 mise.local.toml
-
-# test harness
-/test/out/

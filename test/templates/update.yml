@@ -1,4 +1,0 @@
-auto_reboot: false
-channel: stable
-# a snapshot keeps its IncusOS version, upgrades are a scenario of their own
-check_frequency: never

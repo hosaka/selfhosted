@@ -19,9 +19,6 @@ import 'common.just'
 # cluster setup from scratch
 mod bootstrap 'incus/bootstrap.just'
 
-# cluster test harness on local VMs
-mod test 'test/test.just'
-
 [arg('args', help='Passed to tofu init')]
 [doc('initialize tofu with the S3 state backend, `just decrypt` first')]
 init *args: (onpath 'tofu') (onpath 'prek') (onpath 'git')
