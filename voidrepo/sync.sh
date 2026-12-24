@@ -81,7 +81,7 @@ rsync \
   --include="xlocate/" \
   --include="xlocate/**" \
   --exclude="*" \
-  ${RSYNC_ARGS} \
+  "${RSYNC_ARGS}" \
   "rsync://repo-sync.voidlinux.org/voidlinux" \
   "/data/voidrepo"
 
