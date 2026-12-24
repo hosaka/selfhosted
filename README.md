@@ -2,20 +2,19 @@
 
 [![AI:R READ](https://img.shields.io/badge/AI-READ-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com) [![AI:W WRITE](https://img.shields.io/badge/AI-WRITE-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
 
-My selfhosted config.
-
 ## Hardware
 
 **The Rack**
-- 12U 10" DeskPi RackMate T2 Black Version
-- GeeekPi 1U Quad Fan Cooling Panel with 4x Noctua NF-A8 PWM
-- [ARCTIC Fan Controller](https://arctic.de/en/Fan-Controller/ACFAN00351A) with 2x Noctua NF-A8 individual PWM regulation
+- [12U 10" DeskPi RackMate T2](https://deskpi.com/products/deskpi-rackmate-t2-light-version-10-inch-black-12u-server-cabinet-for-network-servers-audio-and-video-equipment) black
+- [4U 10" DeskPi RackMate T0 Plus](https://deskpi.com/products/deskpi-rackmate-t0-black-version-rackmount-10-inch-4u-server-cabinet-for-network-servers-audio-and-video-equipment) black
+- [1U DeskPi Quad Fan Cooling Panel](https://deskpi.com/products/deskpi-rackmate-accessories-10-inch-1u-quad-cooling-fan-panel) with 4x Noctua NF-A8 PWM
+- [ARCTIC Fan Controller](https://arctic.de/en/Fan-Controller/ACFAN00351A) with 4x Noctua NF-A8 individual PWM regulation
 
 **Network**
 -
-- WIP [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) with OpenWrt
-- KeepLiNK KP-9000-9XH-X 8x2.5Gb and 1x10Gb Unmanaged Switch
-- QNAP QHora-301W WiFi 6 2x10Gb and 4x1Gb Router with OpenWrt
+- [BPI-R4 Pro 4E](https://www.bpi-shop.com/products/bpi-r4-pro-complete-assembly-package.html) with OpenWrt (waiting for official OpenWrt support)
+- [KeepLiNK KP-9000-9XH-X](https://keeplink.pro/kp-9000-9xhml-x-9-port-web-managed-network-switch/) 8x2.5Gb and 1x10Gb Unmanaged Switch
+- [QNAP QHora-301W](www.qnap.com/en/product/qhora-301w) WiFi 6 2x10Gb and 4x1Gb Router with OpenWrt
 
 **Compute**
 - 3x Lenovo M920q Tiny PCs, each with:
@@ -34,9 +33,10 @@ My selfhosted config.
   - RTL8125 NIC 2.5GbE
 
 **Power**
-- ShrikeLab PDU V1 5x65W USB-C outputs, based on Meanwell HRP-300-24 PSU
+- [ShrikeLab PDU V1](https://github.com/Shrike-Lab/HomeLab-PDU-V1) 5x65W USB-C outputs, based on a Meanwell HRP-300-24 PSU
 - [FlexGURU 300W](https://www.fsplifestyle.com/us/product/Flexguru300W.html) Flex ATX
-- APC BK750M-JP 750VA/450W UPS
+- [APC BK750M-JP](https://www.se.com/jp/ja/product/BK750M-JP/apc-ups-bkシリーズ-単相100v-750va-450w-ラインインタラクティブ方式-正弦波-タワー型-長寿命バッテリー-3年保証/) 750VA/450W UPS
+- [1U PDU with 4 outlets](www.amazon.com/clp/B0FP56YSWZ) rated for 15A 125V
 
 **Spares**
 - Dual Edge TPU M.2
@@ -230,8 +230,6 @@ When the low battery is detected, upsmon executes a [cluster-poweroff](ups/clust
 - [ ] [Safe{Wallet}](https://github.com/safe-global/safe-wallet-web) for multisig wallets
 
 ### Hardware
-
-- [x] Some kind of PDU compatible with a 10 inch rack
 
 ## AI Use
 > | How | Why |
