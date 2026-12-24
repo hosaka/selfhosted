@@ -130,7 +130,7 @@ versions = {
     # renovate: datasource=github-releases depName=Prowlarr/Prowlarr
     prowlarr = "3.1.0.5799"
     # renovate: datasource=github-releases depName=Radarr/Radarr
-    radarr = "7.0.3.10918"
+    radarr = "7.1.2.11103"
     # renovate: datasource=github-releases depName=recyclarr/recyclarr
     recyclarr = "9.2.0"
     # renovate: datasource=github-releases depName=seerr-team/seerr
