@@ -161,7 +161,7 @@ versions = {
   }
   vaultwarden = {
     # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
-    vaultwarden = "1.37.5"
+    vaultwarden = "1.38.0"
   }
   voidrepo = {
     caddy = "2.11.4"
