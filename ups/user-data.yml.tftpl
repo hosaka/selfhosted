@@ -4,6 +4,49 @@ bootcmd:
   - getent group nut >/dev/null || groupadd --system --gid ${nut_id} nut
   - getent passwd nut >/dev/null || useradd --system --uid ${nut_id} --gid nut --home-dir /var/lib/nut --no-create-home --shell /usr/sbin/nologin nut
 
+write_files:
+  # The UPS's USB firmware hangs every few days while NUT polls it, only a USB reset brings it back
+  # https://github.com/networkupstools/nut/issues/3805
+  - path: /usr/local/sbin/ups-usb-reset
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+
+      stale() {
+        ! upsc ups@localhost ups.status >/dev/null 2>&1
+      }
+
+      stale || exit 0
+      sleep 20
+      stale || exit 0
+
+      echo "UPS data is stale, resetting USB device ${usb_id}"
+      usbreset ${usb_id}
+      sleep 5
+      systemctl restart nut-driver@ups
+  - path: /etc/systemd/system/ups-usb-reset.service
+    content: |
+      [Unit]
+      Description=Reset the UPS's USB when its data is stale
+      After=nut-server.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/ups-usb-reset
+  - path: /etc/systemd/system/ups-usb-reset.timer
+    content: |
+      [Unit]
+      Description=Check for stale UPS data every minute
+
+      [Timer]
+      OnBootSec=2min
+      OnUnitInactiveSec=1min
+      AccuracySec=5s
+
+      [Install]
+      WantedBy=timers.target
+
 package_update: true
 package_upgrade: false
 
@@ -12,3 +55,7 @@ packages:
   - nut-client
   - curl
   - jq
+  - usbutils
+
+runcmd:
+  - systemctl enable --now ups-usb-reset.timer

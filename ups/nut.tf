@@ -195,6 +195,7 @@ resource "incus_instance" "nut" {
     EOT
     "cloud-init.user-data" = templatefile("${path.module}/user-data.yml.tftpl", {
       nut_id = local.nut_id
+      usb_id = "${var.usb.vendorid}:${var.usb.productid}"
     })
   }
 
