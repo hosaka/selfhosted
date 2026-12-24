@@ -128,7 +128,7 @@ versions = {
     # renovate: datasource=docker depName=ghcr.io/hotio/lidarr extractVersion=^testing-(?<version>.+)$ versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
     lidarr = "4.0.0.5292"
     # renovate: datasource=github-releases depName=Prowlarr/Prowlarr
-    prowlarr = "3.1.0.5799"
+    prowlarr = "3.2.1.5871"
     # renovate: datasource=github-releases depName=Radarr/Radarr
     radarr = "7.1.2.11103"
     # renovate: datasource=github-releases depName=recyclarr/recyclarr
