@@ -1,8 +1,0 @@
-behind-proxy: true
-listen-http: ":2586"
-base-url: "http:/localhost"
-
-cache-file: "/var/cache/ntfy/cache.db"
-attachment-cache-dir: "/var/cache/ntfy/attachments"
-
-# https://ntfy.sh/docs/config/#nginxapache2caddy

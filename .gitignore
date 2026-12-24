@@ -1,6 +1,3 @@
-# ansible
-*.retry
-
 # pyinfra
 *-debug.log
 __pycache__/
@@ -14,9 +11,7 @@ secrets.auto.tfvars
 
 # env
 .env
-
-# vpn
-wg0.conf
+mise.local.toml
 
 # certs and keys
 *.pem
@@ -28,6 +23,3 @@ wg0.conf
 *.img
 *.tar
 *.tar.gz
-
-# mise
-mise.local.toml
