@@ -28,8 +28,10 @@ jobs:
         env:
           MISE_GITHUB_TOKEN: ${{ secrets.MISE_TOKEN }}
 
+      # tofu validate needs the decrypted keys, which CI doesn't have
       - name: Run prek checks
         run: |
           prek \
+            --skip tofu-validate \
             --from-ref ${{ github.event.pull_request.base.sha || github.event.before }} \
             --to-ref ${{ github.event.pull_request.head.sha || github.event.after }}

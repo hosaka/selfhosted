@@ -3,9 +3,7 @@ exclude = "frpc.toml"
 [[repos]]
 repo = "builtin"
 hooks = [
-  { id = "check-yaml", args = [
-    "--multi",
-  ] },
+  { id = "check-yaml" },
   { id = "check-toml" },
   { id = "check-json" },
   { id = "trailing-whitespace" },
@@ -13,18 +11,46 @@ hooks = [
 
 [[repos]]
 repo = "local"
-[[repos.hooks]]
-id = "hadolint"
-name = "check containerfiles"
-language = "system"
-entry = "hadolint"
-files = "(Containerfile|Dockerfile)$"
 
-[[repos]]
-repo = "local"
 [[repos.hooks]]
-id = "jactionlint"
+id = "shfmt"
+name = "shfmt"
+language = "system"
+entry = "shfmt -d -i 2"
+types = ["shell"]
+
+[[repos.hooks]]
+id = "shellcheck"
+name = "shellcheck"
+language = "system"
+entry = "shellcheck -x"
+types = ["shell"]
+
+[[repos.hooks]]
+id = "tofu-fmt"
+name = "tofu fmt"
+language = "system"
+entry = "tofu fmt -check -diff"
+files = '\.(tf|tfvars|tftest\.hcl)$'
+
+[[repos.hooks]]
+id = "tofu-validate"
+name = "tofu validate"
+language = "system"
+entry = "tofu validate -lint=all"
+pass_filenames = false
+verbose = true
+
+# [[repos.hooks]]
+# id = "hadolint"
+# name = "check containerfiles"
+# language = "system"
+# entry = "hadolint"
+# files = "(Containerfile|Dockerfile)$"
+
+[[repos.hooks]]
+id = "arbitre"
 name = "check ci actions"
 language = "system"
-entry = "jactionlint -c .forgejo/jactionlint.yaml"
-files = '^\.forgejo/workflows/.+\.ya?ml$'
+entry = "arbitre -c .forgejo/arbitre.yaml"
+files = '^\.forgejo/(workflows|actions)/.+\.ya?ml$'

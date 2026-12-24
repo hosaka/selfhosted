@@ -19,54 +19,16 @@ import 'common.just'
 # cluster setup from scratch
 mod bootstrap 'incus/bootstrap.just'
 
+[doc('format, validate and lint the configuration')]
+check: (onpath 'prek')
+    prek run --all-files
+
 [arg('args', help='Passed to tofu init')]
 [doc('initialize tofu with the S3 state backend, `just decrypt` first')]
 init *args: (onpath 'tofu') (onpath 'prek') (onpath 'git')
     prek install
     git config remote.origin.prune true
     tofu init -backend-config=state.s3.tfbackend {{ args }}
-
-[arg('args', help='Passed to tofu validate')]
-[doc('format, validate and lint the configuration')]
-lint *args: (onpath 'tofu') (onpath 'git') && _lint-shell
-    git ls-files --cached --others --exclude-standard '*.tf' '*.tfvars' '*.tftest.hcl' \
-      | xargs tofu fmt -check -diff
-    tofu validate -lint=all {{ args }}
-
-# shellcheck every recipe of the justfile and its modules and the shell files next to them, which shfmt checks too,
-# keeps recipe bodies under 120 columns
-_lint-shell: (onpath 'shellcheck') (onpath 'shfmt') (onpath 'jq') (onpath 'git')
-    #!/usr/bin/env bash
-    set -euo pipefail
-    {{ logger }}
-    failed=0 checked=0
-
-    while IFS= read -r -d '' recipe && IFS= read -r -d '' script; do
-      if ! shellcheck -s bash -f gcc - <<<"$script" | sed "s|^-:|$recipe:|"; then failed=1; fi
-      checked=$((checked + 1))
-    done < <(just --dump --dump-format json | jq --raw-output0 '
-      def line: map(if type == "string" then . else "_just_" end) | join("");
-      # a linewise recipe line may start with just prefixes
-      def script($shebang): [.body[] | line | if $shebang then . else sub("^[@-]+"; "") end] | join("\n");
-      def recipes($prefix): (.recipes[] | $prefix + .name, script(.shebang)),
-        (.modules | to_entries[] | .key as $module | .value | recipes($prefix + $module + "::"));
-      recipes("")')
-    if [ "$checked" -eq 0 ]; then error "couldn't read the recipes from just --dump"; fi
-
-    long=$(git ls-files '*.just' justfile \
-      | xargs awk 'length > 120 && /^[ \t]/ { print FILENAME ":" FNR ": " length " columns" }')
-    if [ -n "$long" ]; then
-      echo "$long"
-      failed=1
-    fi
-
-    mapfile -t specs < <(git ls-files '*.just' justfile | xargs -n1 dirname | sort -u | sed 's|.*|:(glob)&/*.sh|')
-    mapfile -t scripts < <(git ls-files --cached --others --exclude-standard -- "${specs[@]}")
-    if ! shellcheck -f gcc "${scripts[@]}"; then failed=1; fi
-    if ! shfmt -i 2 -d "${scripts[@]}"; then failed=1; fi
-
-    if [ "$failed" -ne 0 ]; then error "the justfiles or shell files need fixing"; fi
-    success "every recipe and shell file passes shellcheck, and shfmt has nothing to change"
 
 [arg('args', help='Passed to tofu plan')]
 [arg('module', help='Module to plan, every one when empty')]
