@@ -80,7 +80,7 @@ versions = {
   }
   navidrome = {
     # renovate: datasource=github-releases depName=navidrome/navidrome
-    navidrome = "0.65.0"
+    navidrome = "0.66.0"
   }
   netbird = {
     # renovate: datasource=github-releases depName=netbirdio/netbird
