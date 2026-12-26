@@ -101,7 +101,7 @@ versions = {
   }
   paperless = {
     # renovate: datasource=github-releases depName=paperless-ngx/paperless-ngx
-    paperless = "3.6.2"
+    paperless = "3.6.3"
     db        = "18-alpine"
     cache     = "8-alpine"
   }
