@@ -81,6 +81,10 @@ versions = {
   navidrome = {
     # renovate: datasource=github-releases depName=navidrome/navidrome
     navidrome = "0.66.0"
+    # renovate: datasource=github-releases depName=navidrome/oidc-plugin
+    oidc_plugin        = "0.0.2"
+    oidc_plugin_sha256 = "4d682091a40448208000b91cbfdce3f67962667395d24cc59e91662f0215b60f"
+
   }
   netbird = {
     # renovate: datasource=github-releases depName=netbirdio/netbird

@@ -42,6 +42,7 @@ locals {
     module.jellyfin.auth,
     module.kavita.auth,
     module.metrics.auth,
+    module.navidrome.auth,
     module.notify.auth,
     module.opencloud.auth,
     module.paperless.auth,
@@ -458,6 +459,7 @@ module "navidrome" {
   source        = "./navidrome"
   versions      = var.versions.navidrome
   addresses     = local.ovn_addresses.navidrome
+  secrets       = var.secrets.navidrome
   target        = local.nodes.node-4.name
   snapshots     = local.daily_snapshot
   media_pool    = incus_storage_volume.media.pool

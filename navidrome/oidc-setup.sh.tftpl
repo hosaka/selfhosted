@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+plugins="$${ND_DATAFOLDER:-/data}/plugins"
+
+# the server answers once its migrations are done, the plugin commands don't run them
+timeout 300 sh -c 'until curl -fs -o /dev/null http://127.0.0.1:${webui_port}/ping; do sleep 1; done'
+
+mkdir -p "$plugins"
+curl -fsSL -o "$plugins/oidc-login.tmp" "https://github.com/navidrome/oidc-plugin/releases/download/v${plugin_version}/oidc-login.ndp"
+echo "${plugin_sha256}  $plugins/oidc-login.tmp" | sha256sum -c -
+# the file name is the plugin id, which is part of the redirect URI
+mv "$plugins/oidc-login.tmp" "$plugins/oidc-login.ndp"
+
+navidrome plugin rescan
+navidrome plugin edit oidc-login --config-file "${config_path}" --allowed-hosts "${allowed_host}" --all-users --link-by-username --create-users
+navidrome plugin enable oidc-login

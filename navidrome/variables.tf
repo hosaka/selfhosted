@@ -1,3 +1,11 @@
+variable "secrets" {
+  type = object({
+    oidc_client_id          = string
+    oidc_client_secret      = string
+    oidc_client_secret_hash = string
+  })
+}
+
 variable "target" {
   type = string
 }
@@ -21,7 +29,9 @@ variable "media_source" {
 
 variable "versions" {
   type = object({
-    navidrome = string
+    navidrome          = string
+    oidc_plugin        = string
+    oidc_plugin_sha256 = string
   })
 }
 
