@@ -32,25 +32,25 @@ cleanup() {
 trap cleanup EXIT
 
 # the backup's excludes, relative to the volume
-printf '%s\n' ${join(" ", formatlist("'%s'", excludes))} > "$excludes"
+printf '%s\n' ${join(" ", formatlist("'%s'", excludes))} >"$excludes"
 case "$volume" in
 %{ for v, patterns in volumes ~}
-  ${v})%{ if length(patterns) > 0 } printf '%s\n' ${join(" ", formatlist("'%s'", patterns))} >> "$excludes"%{ endif } ;;
+${v})%{ if length(patterns) > 0 } printf '%s\n' ${join(" ", formatlist("'%s'", patterns))} >>"$excludes"%{ endif } ;;
 %{ endfor ~}
-  *)
-    echo "$volume isn't backed up" >&2
-    exit 1
-    ;;
+*)
+  echo "$volume isn't backed up" >&2
+  exit 1
+  ;;
 esac
 
 # latest is the newest snapshot with the volume in it
 snapshot=$(restic snapshots --no-lock --json --path "$source" "$2")
 case "$snapshot" in
-  *"\"$source\""*) ;;
-  *)
-    echo "Snapshot $2 doesn't have $volume in it" >&2
-    exit 1
-    ;;
+*"\"$source\""*) ;;
+*)
+  echo "Snapshot $2 doesn't have $volume in it" >&2
+  exit 1
+  ;;
 esac
 id=$(echo "$snapshot" | sed -n 's/.*"short_id":"\([0-9a-f]*\)".*/\1/p')
 time=$(echo "$snapshot" | sed -n 's/.*"time":"\([^".]*\).*/\1/p')

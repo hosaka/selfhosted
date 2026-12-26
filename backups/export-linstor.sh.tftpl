@@ -10,7 +10,7 @@ mkdir -p "${dumps_path}"
 for c in "$@"; do
   incus exec "$c" -- rm -f "$file"
   incus exec "$c" -- linstor controller export-db backrest
-  incus exec "$c" -- cat "$file" > "${dumps_path}/$c.json.tmp"
+  incus exec "$c" -- cat "$file" >"${dumps_path}/$c.json.tmp"
   incus exec "$c" -- rm -f "$file"
   if [ ! -s "${dumps_path}/$c.json.tmp" ]; then
     echo "$c exported an empty database" >&2
