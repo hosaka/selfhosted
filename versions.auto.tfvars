@@ -88,7 +88,7 @@ versions = {
   }
   netbird = {
     # renovate: datasource=github-releases depName=netbirdio/netbird
-    server = "0.85.2"
+    server = "0.86.0"
     # renovate: datasource=github-releases depName=netbirdio/dashboard
     dashboard = "2.103.1"
   }
