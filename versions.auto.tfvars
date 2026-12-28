@@ -161,7 +161,7 @@ versions = {
   }
   ups = {
     # renovate: datasource=docker depName=brandawg93/peanut
-    peanut = "6.2.0"
+    peanut = "6.3.0"
   }
   vaultwarden = {
     # renovate: datasource=github-releases depName=dani-garcia/vaultwarden
